@@ -6,9 +6,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/respublica-br/coleta"
 	"github.com/respublica-br/garimpo-publico/internal/db"
-	"github.com/respublica-br/ibge"
+	"github.com/respublica-br/garimpo-publico/internal/fontes/coleta"
+	"github.com/respublica-br/garimpo-publico/internal/fontes/ibge"
 )
 
 type memStore struct {

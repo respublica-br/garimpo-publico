@@ -1,6 +1,8 @@
 # garimpo-publico
 
-Plataforma local em Go que consome os pacotes de fonte da organização `respublica-br`, armazena dados públicos no PostgreSQL (`PostGIS` + `pgvector` + `pg_trgm` + `unaccent`), executa enriquecimento com IA local via **Ollama**, expõe API REST e oferece um **painel web operacional simples** em `/ui`.
+Plataforma local em Go **autocontida em um único repositório**: todos os pacotes de fontes públicas da organização `respublica-br` foram integrados em `internal/fontes/<nome>` (ex.: `internal/fontes/coleta/coletatest`, `internal/fontes/controle/tcu`), sem dependências `github.com/respublica-br/*` no `go.mod`. A documentação de cada fonte migrada fica em `docs/fontes/<nome>/`. O `go.mod`/`go.sum` só traz dependências externas (chi, pgx, goose, cobra, brdoc, x/text, x/time). Layout: `cmd/garimpo` (CLI) + `internal/` (plataforma e fontes).
+
+Armazena dados públicos no PostgreSQL (`PostGIS` + `pgvector` + `pg_trgm` + `unaccent`), executa enriquecimento com IA local via **Ollama**, expõe API REST e oferece um **painel web operacional simples** em `/ui`.
 
 ## O que já está implementado (Fase 0 + Painel Operacional + IA Local)
 

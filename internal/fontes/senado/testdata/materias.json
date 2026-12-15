@@ -1,0 +1,19 @@
+{
+  "PesquisaBasicaMateria": {
+    "Materias": {
+      "Materia": [
+        {
+          "Codigo": "160001",
+          "DescricaoIdentificacao": "PL 100/2024",
+          "Sigla": "PL",
+          "Numero": "100",
+          "Ano": "2024",
+          "Ementa": "Dispoe sobre transparencia fiscal.",
+          "Autor": "Senador Exemplo",
+          "Data": "2024-03-15",
+          "Tramitando": "Sim"
+        }
+      ]
+    }
+  }
+}

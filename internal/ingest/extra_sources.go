@@ -9,17 +9,17 @@ import (
 	"strings"
 	"time"
 
-	"github.com/respublica-br/coleta"
-	"github.com/respublica-br/controle/siorg"
-	"github.com/respublica-br/dou"
-	"github.com/respublica-br/economia"
 	"github.com/respublica-br/garimpo-publico/internal/db"
+	"github.com/respublica-br/garimpo-publico/internal/fontes/coleta"
+	"github.com/respublica-br/garimpo-publico/internal/fontes/controle/siorg"
+	"github.com/respublica-br/garimpo-publico/internal/fontes/dou"
+	"github.com/respublica-br/garimpo-publico/internal/fontes/economia"
+	"github.com/respublica-br/garimpo-publico/internal/fontes/lexml"
+	queridodiario "github.com/respublica-br/garimpo-publico/internal/fontes/querido-diario"
+	"github.com/respublica-br/garimpo-publico/internal/fontes/saude"
+	siconfi "github.com/respublica-br/garimpo-publico/internal/fontes/tesouro-siconfi"
+	"github.com/respublica-br/garimpo-publico/internal/fontes/tribunais-de-contas/tcers"
 	"github.com/respublica-br/garimpo-publico/internal/ollama"
-	"github.com/respublica-br/lexml"
-	queridodiario "github.com/respublica-br/querido-diario"
-	"github.com/respublica-br/saude"
-	siconfi "github.com/respublica-br/tesouro-siconfi"
-	"github.com/respublica-br/tribunais-de-contas/tcers"
 )
 
 func (r *Runner) setEnrichProgress(fonte, etapa string, processed, total int64, start time.Time) {

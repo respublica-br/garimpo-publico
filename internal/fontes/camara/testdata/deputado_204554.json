@@ -1,0 +1,33 @@
+{
+  "dados": {
+    "id": 204554,
+    "uri": "https://dadosabertos.camara.leg.br/api/v2/deputados/204554",
+    "nomeCivil": "ABILIO JACQUES BRUNINI MOUMER",
+    "cpf": "12345678900",
+    "sexo": "M",
+    "urlWebsite": "https://example.org",
+    "redeSocial": ["https://instagram.com/example"],
+    "dataNascimento": "1984-01-31",
+    "dataFalecimento": "",
+    "ufNascimento": "MT",
+    "municipioNascimento": "Cuiabá",
+    "escolaridade": "Superior",
+    "ultimoStatus": {
+      "id": 204554,
+      "uri": "https://dadosabertos.camara.leg.br/api/v2/deputados/204554",
+      "nome": "Abílio Brunini",
+      "siglaPartido": "PL",
+      "uriPartido": "https://dadosabertos.camara.leg.br/api/v2/partidos/37906",
+      "siglaUf": "MT",
+      "idLegislatura": 57,
+      "urlFoto": "https://www.camara.leg.br/internet/deputado/bandep/204554.jpg",
+      "email": "dep.abiliobrunini@camara.leg.br",
+      "data": "2023-02-01",
+      "nomeEleitoral": "Abílio Brunini",
+      "situacao": "Exercício",
+      "condicaoEleitoral": "Titular",
+      "descricaoStatus": ""
+    }
+  },
+  "links": []
+}

@@ -12,11 +12,11 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/respublica-br/coleta"
 	"github.com/respublica-br/garimpo-publico/internal/classificador"
 	"github.com/respublica-br/garimpo-publico/internal/config"
 	"github.com/respublica-br/garimpo-publico/internal/db"
 	"github.com/respublica-br/garimpo-publico/internal/er"
+	"github.com/respublica-br/garimpo-publico/internal/fontes/coleta"
 	"github.com/respublica-br/garimpo-publico/internal/ingest"
 	"github.com/respublica-br/garimpo-publico/internal/ollama"
 	"github.com/respublica-br/garimpo-publico/internal/server"

@@ -1,0 +1,36 @@
+{
+  "dados": [
+    {
+      "id": 204554,
+      "uri": "https://dadosabertos.camara.leg.br/api/v2/deputados/204554",
+      "nome": "Abílio Brunini",
+      "siglaPartido": "PL",
+      "uriPartido": "https://dadosabertos.camara.leg.br/api/v2/partidos/37906",
+      "siglaUf": "MT",
+      "idLegislatura": 57,
+      "urlFoto": "https://www.camara.leg.br/internet/deputado/bandep/204554.jpg",
+      "email": "dep.abiliobrunini@camara.leg.br"
+    },
+    {
+      "id": 204521,
+      "uri": "https://dadosabertos.camara.leg.br/api/v2/deputados/204521",
+      "nome": "Adail Filho",
+      "siglaPartido": "REPUBLICANOS",
+      "uriPartido": "https://dadosabertos.camara.leg.br/api/v2/partidos/37908",
+      "siglaUf": "AM",
+      "idLegislatura": 57,
+      "urlFoto": "https://www.camara.leg.br/internet/deputado/bandep/204521.jpg",
+      "email": "dep.adailfilho@camara.leg.br"
+    }
+  ],
+  "links": [
+    {
+      "rel": "self",
+      "href": "/deputados?itens=100"
+    },
+    {
+      "rel": "next",
+      "href": "/deputados-page-2"
+    }
+  ]
+}

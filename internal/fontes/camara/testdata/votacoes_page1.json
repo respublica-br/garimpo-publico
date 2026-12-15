@@ -1,0 +1,18 @@
+{
+  "dados": [
+    {
+      "id": "2345678-12",
+      "uri": "https://dadosabertos.camara.leg.br/api/v2/votacoes/2345678-12",
+      "data": "2023-05-10",
+      "dataHoraRegistro": "2023-05-10T18:45:00",
+      "siglaOrgao": "PLEN",
+      "uriOrgao": "https://dadosabertos.camara.leg.br/api/v2/orgaos/180",
+      "uriEvento": "https://dadosabertos.camara.leg.br/api/v2/eventos/68001",
+      "proposicaoObjeto": "PL 100/2023",
+      "uriProposicaoObjeto": "https://dadosabertos.camara.leg.br/api/v2/proposicoes/2345678",
+      "descricao": "Aprovado o requerimento de urgência.",
+      "aprovacao": 1
+    }
+  ],
+  "links": []
+}

@@ -1,0 +1,15 @@
+{
+  "dados": [
+    {
+      "id": 2345679,
+      "uri": "https://dadosabertos.camara.leg.br/api/v2/proposicoes/2345679",
+      "siglaTipo": "PEC",
+      "codTipo": 136,
+      "numero": 45,
+      "ano": 2023,
+      "ementa": "Altera o sistema tributário nacional.",
+      "dataApresentacao": "2023-03-01T09:30"
+    }
+  ],
+  "links": []
+}

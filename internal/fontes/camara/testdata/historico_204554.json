@@ -1,0 +1,29 @@
+{
+  "dados": [
+    {
+      "id": 204554,
+      "nome": "Abílio Brunini",
+      "nomeEleitoral": "Abílio Brunini",
+      "siglaPartido": "PL",
+      "siglaUf": "MT",
+      "idLegislatura": 57,
+      "dataHora": "2023-02-01T10:00",
+      "situacao": "Exercício",
+      "condicaoEleitoral": "Titular",
+      "descricaoStatus": ""
+    },
+    {
+      "id": 204554,
+      "nome": "Abílio Brunini",
+      "nomeEleitoral": "Abílio Brunini",
+      "siglaPartido": "UNIÃO",
+      "siglaUf": "MT",
+      "idLegislatura": 57,
+      "dataHora": "2024-03-10T12:00",
+      "situacao": "Exercício",
+      "condicaoEleitoral": "Titular",
+      "descricaoStatus": "Alteração de partido"
+    }
+  ],
+  "links": []
+}

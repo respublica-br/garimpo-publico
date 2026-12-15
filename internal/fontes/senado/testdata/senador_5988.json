@@ -1,0 +1,21 @@
+{
+  "DetalheParlamentar": {
+    "Parlamentar": {
+      "IdentificacaoParlamentar": {
+        "CodigoParlamentar": "5988",
+        "NomeParlamentar": "Senador Exemplo",
+        "NomeCompletoParlamentar": "Senador Exemplo da Silva",
+        "SexoParlamentar": "Masculino",
+        "UrlFotoParlamentar": "https://www.senado.leg.br/senadores/img/fotos-oficiais/senador5988.jpg",
+        "UrlPaginaParlamentar": "https://www25.senado.leg.br/web/senadores/senador/-/perfil/5988",
+        "SiglaPartidoParlamentar": "PSD",
+        "UfParlamentar": "SP"
+      },
+      "DadosBasicosParlamentar": {
+        "DataNascimento": "1970-05-12",
+        "Naturalidade": "Sao Paulo",
+        "UfNaturalidade": "SP"
+      }
+    }
+  }
+}

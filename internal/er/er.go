@@ -7,8 +7,8 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/respublica-br/garimpo-publico/internal/fontes/identificadores"
 	"github.com/respublica-br/garimpo-publico/internal/ollama"
-	"github.com/respublica-br/identificadores"
 )
 
 // Decision represents the cascade output for a candidate pair.
@@ -35,20 +35,20 @@ type PersonRecord struct {
 
 // LLMJudgement captures structured Ollama output for ambiguous pairs.
 type LLMJudgement struct {
-	MesmaPessoa bool    `json:"mesma_pessoa"`
-	Confianca   float64 `json:"confianca"`
-	Justificativa string `json:"justificativa"`
+	MesmaPessoa   bool    `json:"mesma_pessoa"`
+	Confianca     float64 `json:"confianca"`
+	Justificativa string  `json:"justificativa"`
 }
 
 // MatchResult describes the deterministic + optional LLM decision with provenance.
 type MatchResult struct {
-	Decision    Decision          `json:"decision"`
-	Method      string            `json:"method"`
-	Score       float64           `json:"score"`
-	PrimaryVeto bool              `json:"primary_veto"`
-	VetoReason  string            `json:"veto_reason,omitempty"`
-	Signals     map[string]any    `json:"signals"`
-	LLM         *LLMJudgement     `json:"llm,omitempty"`
+	Decision    Decision       `json:"decision"`
+	Method      string         `json:"method"`
+	Score       float64        `json:"score"`
+	PrimaryVeto bool           `json:"primary_veto"`
+	VetoReason  string         `json:"veto_reason,omitempty"`
+	Signals     map[string]any `json:"signals"`
+	LLM         *LLMJudgement  `json:"llm,omitempty"`
 }
 
 // Matcher resolves person records in cascade: strong key -> deterministic score -> Ollama on gray zone.

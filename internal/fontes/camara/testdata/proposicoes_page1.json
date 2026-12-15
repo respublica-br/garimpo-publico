@@ -1,0 +1,20 @@
+{
+  "dados": [
+    {
+      "id": 2345678,
+      "uri": "https://dadosabertos.camara.leg.br/api/v2/proposicoes/2345678",
+      "siglaTipo": "PL",
+      "codTipo": 139,
+      "numero": 100,
+      "ano": 2023,
+      "ementa": "Dispõe sobre transparência na administração pública.",
+      "dataApresentacao": "2023-02-15T14:00"
+    }
+  ],
+  "links": [
+    {
+      "rel": "next",
+      "href": "/proposicoes-page-2"
+    }
+  ]
+}

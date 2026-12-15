@@ -1,0 +1,18 @@
+{
+  "FiliacaoParlamentar": {
+    "Parlamentar": {
+      "Codigo": "5988",
+      "Nome": "Senador Exemplo",
+      "Filiacoes": {
+        "Filiacao": {
+          "Partido": {
+            "CodigoPartido": "123",
+            "SiglaPartido": "PSD",
+            "NomePartido": "Partido Social Democratico"
+          },
+          "DataFiliacao": "2019-02-01"
+        }
+      }
+    }
+  }
+}

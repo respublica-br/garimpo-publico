@@ -1,0 +1,21 @@
+{
+  "dados": [
+    {
+      "id": 220593,
+      "uri": "https://dadosabertos.camara.leg.br/api/v2/deputados/220593",
+      "nome": "Adriana Ventura",
+      "siglaPartido": "NOVO",
+      "uriPartido": "https://dadosabertos.camara.leg.br/api/v2/partidos/37901",
+      "siglaUf": "SP",
+      "idLegislatura": 57,
+      "urlFoto": "https://www.camara.leg.br/internet/deputado/bandep/220593.jpg",
+      "email": "dep.adrianaventura@camara.leg.br"
+    }
+  ],
+  "links": [
+    {
+      "rel": "self",
+      "href": "/deputados-page-2"
+    }
+  ]
+}

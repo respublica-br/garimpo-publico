@@ -26,11 +26,11 @@ type Prediction struct {
 
 // ClassifyResult returns top-3 official candidates plus method and token cost.
 type ClassifyResult struct {
-	Query       string       `json:"query"`
-	Tipo        string       `json:"tipo"`
-	Metodo      string       `json:"metodo"`
-	Sugestoes   []Prediction `json:"sugestoes"`
-	TokensUsados int         `json:"tokens_usados"`
+	Query        string       `json:"query"`
+	Tipo         string       `json:"tipo"`
+	Metodo       string       `json:"metodo"`
+	Sugestoes    []Prediction `json:"sugestoes"`
+	TokensUsados int          `json:"tokens_usados"`
 }
 
 // Classifier implements the Licitei-inspired cascade: lexical lookup -> local Ollama rerank.

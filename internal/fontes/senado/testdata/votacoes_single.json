@@ -1,0 +1,26 @@
+{
+  "VotacaoParlamentar": {
+    "Parlamentar": {
+      "Codigo": "5988",
+      "Nome": "Senador Exemplo",
+      "Votacoes": {
+        "Votacao": {
+          "CodigoSessao": "9001",
+          "SiglaCasa": "SF",
+          "CodigoSessaoVotacao": "7001",
+          "DataSessao": "2024-06-10",
+          "DescricaoVotacao": "Votacao nominal do PL 100/2024",
+          "Resultado": "Aprovado",
+          "SiglaDescricaoVoto": "Sim",
+          "Materia": {
+            "Codigo": "160001",
+            "Sigla": "PL",
+            "Numero": "100",
+            "Ano": "2024",
+            "DescricaoIdentificacao": "PL 100/2024"
+          }
+        }
+      }
+    }
+  }
+}

@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/respublica-br/coleta"
 	"github.com/respublica-br/garimpo-publico/internal/classificador"
 	"github.com/respublica-br/garimpo-publico/internal/db"
+	"github.com/respublica-br/garimpo-publico/internal/fontes/coleta"
 	"github.com/respublica-br/garimpo-publico/internal/ingest"
 	"github.com/respublica-br/garimpo-publico/internal/ollama"
 )

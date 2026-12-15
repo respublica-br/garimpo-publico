@@ -92,31 +92,31 @@ type IAMetrics struct {
 
 // DBStats summarizes entity counts and database size.
 type DBStats struct {
-	DatabaseBytes    int64 `json:"database_bytes"`
-	UFs              int64 `json:"ufs"`
-	Municipios       int64 `json:"municipios"`
-	Empresas         int64 `json:"empresas"`
-	Estabelecimentos int64 `json:"estabelecimentos"`
-	Socios           int64 `json:"socios"`
-	Pessoas          int64 `json:"pessoas"`
-	CatalogoCompras  int64 `json:"catalogo_compras"`
-	ContratacoesPNCP int64 `json:"contratacoes_pncp"`
-	ItensPNCP        int64 `json:"itens_pncp"`
-	Sancoes               int64 `json:"sancoes"`
-	Parlamentares         int64 `json:"parlamentares"`
-	DespesasParlamentares int64 `json:"despesas_parlamentares"`
-	CandidaturasTSE       int64 `json:"candidaturas_tse"`
-	OrgaosPublicos        int64 `json:"orgaos_publicos"`
-	Transferencias        int64 `json:"transferencias"`
-	FinancasPublicas      int64 `json:"financas_publicas"`
-	AtosOficiais          int64 `json:"atos_oficiais"`
+	DatabaseBytes          int64 `json:"database_bytes"`
+	UFs                    int64 `json:"ufs"`
+	Municipios             int64 `json:"municipios"`
+	Empresas               int64 `json:"empresas"`
+	Estabelecimentos       int64 `json:"estabelecimentos"`
+	Socios                 int64 `json:"socios"`
+	Pessoas                int64 `json:"pessoas"`
+	CatalogoCompras        int64 `json:"catalogo_compras"`
+	ContratacoesPNCP       int64 `json:"contratacoes_pncp"`
+	ItensPNCP              int64 `json:"itens_pncp"`
+	Sancoes                int64 `json:"sancoes"`
+	Parlamentares          int64 `json:"parlamentares"`
+	DespesasParlamentares  int64 `json:"despesas_parlamentares"`
+	CandidaturasTSE        int64 `json:"candidaturas_tse"`
+	OrgaosPublicos         int64 `json:"orgaos_publicos"`
+	Transferencias         int64 `json:"transferencias"`
+	FinancasPublicas       int64 `json:"financas_publicas"`
+	AtosOficiais           int64 `json:"atos_oficiais"`
 	LicitacoesSubnacionais int64 `json:"licitacoes_subnacionais"`
-	IndicadoresSetoriais  int64 `json:"indicadores_setoriais"`
-	AcervoLegal           int64 `json:"acervo_legal"`
-	PrecosReferencia      int64 `json:"precos_referencia"`
-	CheckpointsConcluidos int64 `json:"checkpoints_concluidos"`
-	RevisoesPendentes     int64 `json:"revisoes_pendentes"`
-	ColetasTotal          int64 `json:"coletas_total"`
+	IndicadoresSetoriais   int64 `json:"indicadores_setoriais"`
+	AcervoLegal            int64 `json:"acervo_legal"`
+	PrecosReferencia       int64 `json:"precos_referencia"`
+	CheckpointsConcluidos  int64 `json:"checkpoints_concluidos"`
+	RevisoesPendentes      int64 `json:"revisoes_pendentes"`
+	ColetasTotal           int64 `json:"coletas_total"`
 }
 
 // UFItem represents a Brazilian state row.
@@ -378,14 +378,14 @@ type ParlamentarProfile struct {
 
 // EmpresaProfile holds the complete factual dossier for a CNPJ/root company.
 type EmpresaProfile struct {
-	Documento            string                   `json:"documento"`
-	CNPJRaiz             string                   `json:"cnpj_raiz"`
-	Empresa              *EmpresaItem             `json:"empresa,omitempty"`
-	Estabelecimentos     []EstabelecimentoItem    `json:"estabelecimentos"`
-	Socios               []SocioItem              `json:"socios"`
-	Sancoes              []SancaoItem             `json:"sancoes"`
-	RecebimentosParl     []DespesaParlamentarItem `json:"recebimentos_parlamentares"`
-	TotalRecebidoCentavos int64                   `json:"total_recebido_centavos"`
+	Documento             string                   `json:"documento"`
+	CNPJRaiz              string                   `json:"cnpj_raiz"`
+	Empresa               *EmpresaItem             `json:"empresa,omitempty"`
+	Estabelecimentos      []EstabelecimentoItem    `json:"estabelecimentos"`
+	Socios                []SocioItem              `json:"socios"`
+	Sancoes               []SancaoItem             `json:"sancoes"`
+	RecebimentosParl      []DespesaParlamentarItem `json:"recebimentos_parlamentares"`
+	TotalRecebidoCentavos int64                    `json:"total_recebido_centavos"`
 }
 
 // ItemPNCPView represents a stored procurement item with classification info.

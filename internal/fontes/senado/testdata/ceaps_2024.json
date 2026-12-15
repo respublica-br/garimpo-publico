@@ -1,0 +1,32 @@
+[
+  {
+    "id": 10001,
+    "ano": 2024,
+    "mes": 3,
+    "senador": "Senador Exemplo",
+    "codSenador": 5988,
+    "tipoDespesa": "Aluguel de imoveis para escritorio politico",
+    "cpfCnpj": "12.345.678/0001-90",
+    "fornecedor": "Imobiliaria Central Ltda",
+    "documento": "NF-123",
+    "data": "2024-03-10",
+    "detalhamento": "Aluguel mensal",
+    "valorReembolsado": 3500.50,
+    "tipoDocumento": "Nota Fiscal"
+  },
+  {
+    "id": 10002,
+    "ano": 2024,
+    "mes": 4,
+    "senador": "Senador Exemplo",
+    "codSenador": "5988",
+    "tipoDespesa": "Passagens aereas",
+    "cpfCnpj": "98.765.432/0001-10",
+    "fornecedor": "Companhia Aerea S/A",
+    "documento": "BIL-999",
+    "data": "2024-04-02",
+    "detalhamento": "Estorno de bilhete nao utilizado",
+    "valorReembolsado": -450.25,
+    "tipoDocumento": "Bilhete"
+  }
+]

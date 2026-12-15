@@ -1,0 +1,20 @@
+{
+  "statusCode": 200,
+  "data": [
+    {
+      "ano": 2024,
+      "gastosNaoInclusos": {
+        "despesas": [
+          {
+            "recurso": "Auxilio-Moradia",
+            "valor": 4253.00
+          },
+          {
+            "recurso": "Ajuste",
+            "valor": -100.50
+          }
+        ]
+      }
+    }
+  ]
+}
