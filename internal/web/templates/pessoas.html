@@ -1,52 +1,79 @@
 {{define "content"}}
 <div class="page-head">
-  <h1>Pessoas e Parlamentares</h1>
-  <div class="kpi-sub">Visualizacao factual de mandatos, despesas oficiais (CEAP/CEAPS) e candidaturas</div>
+  <div>
+    <h1>Parlamentares</h1>
+    <p class="sub">Deputados e senadores com despesas oficiais da cota parlamentar (CEAP/CEAPS). Ordene por gasto acumulado ou nome.</p>
+  </div>
+  <a class="btn btn-sec btn-sm" href="/ui/sobre">Fontes e método</a>
 </div>
 
 <div class="card">
-  <form class="row" method="get" action="/ui/pessoas">
-    <input type="text" name="q" value="{{.Query}}" placeholder="Buscar por nome ou partido..." style="min-width:240px; flex:1;">
-    <select name="casa">
-      <option value="" {{if eq .Casa ""}}selected{{end}}>Todas as Casas</option>
-      <option value="camara" {{if eq .Casa "camara"}}selected{{end}}>Camara dos Deputados</option>
-      <option value="senado" {{if eq .Casa "senado"}}selected{{end}}>Senado Federal</option>
+  <form class="filters" method="get" action="/ui/pessoas">
+    <label for="p-q" style="position:absolute;left:-9999px;">Nome ou partido</label>
+    <input id="p-q" type="search" name="q" value="{{.Query}}" placeholder="Nome ou partido…">
+    <select name="casa" aria-label="Casa legislativa">
+      <option value="" {{if eq .Casa ""}}selected{{end}}>Todas as casas</option>
+      <option value="camara" {{if eq .Casa "camara"}}selected{{end}}>Câmara</option>
+      <option value="senado" {{if eq .Casa "senado"}}selected{{end}}>Senado</option>
     </select>
-    <input type="text" name="uf" value="{{.UF}}" placeholder="UF (ex: PR)" style="width:95px; text-transform:uppercase;">
-    <select name="sort">
-      <option value="gasto" {{if ne .Sort "nome"}}selected{{end}}>Maior gasto acumulado</option>
-      <option value="nome" {{if eq .Sort "nome"}}selected{{end}}>Ordem alfabetica</option>
+    <input type="text" name="uf" value="{{.UF}}" placeholder="UF" maxlength="2" style="width:80px; text-transform:uppercase;" aria-label="Unidade federativa">
+    <select name="sort" aria-label="Ordenação">
+      <option value="gasto" {{if ne .Sort "nome"}}selected{{end}}>Maior gasto</option>
+      <option value="nome" {{if eq .Sort "nome"}}selected{{end}}>Nome (A–Z)</option>
     </select>
     <button class="btn" type="submit">Filtrar</button>
+    {{if or .Query .Casa .UF}}<a class="btn btn-ghost" href="/ui/pessoas">Limpar</a>{{end}}
   </form>
 </div>
 
 {{if .Items}}
-<div class="grid-3">
+<div class="grid-3" style="margin-top:16px;">
   {{range .Items}}
   <a class="person-card" href="/ui/pessoas/{{.Casa}}/{{.IDCasa}}">
     {{if .URLFoto}}
-      <img class="avatar" src="{{.URLFoto}}" alt="{{.Nome}}" loading="lazy" onerror="this.style.display='none'">
+      <img class="avatar" src="{{.URLFoto}}" alt="" loading="lazy" onerror="this.style.display='none'">
     {{else}}
-      <div class="avatar">{{initials .Nome}}</div>
+      <span class="avatar">{{initials .Nome}}</span>
     {{end}}
-    <div style="min-width:0; flex:1;">
-      <div style="font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{.Nome}}</div>
-      <div class="kpi-sub">
+    <span style="min-width:0; flex:1;">
+      <span style="display:block; font-weight:650; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{.Nome}}</span>
+      <span class="meta" style="display:block;">
         <span class="badge {{if eq .Casa "camara"}}b-ok{{else}}b-run{{end}}">{{.Casa}}</span>
         {{if .Partido}}{{.Partido}}{{end}}{{if .UF}} / {{.UF}}{{end}}
-      </div>
-      <div style="margin-top:4px; font-size:12px; font-variant-numeric:tabular-nums;">
-        <strong>{{formatBRL .TotalGastoCentavos}}</strong>
-        <span class="muted">({{formatInt .QtdDespesas}} lanc.)</span>
-      </div>
-    </div>
+      </span>
+      <span class="meta" style="display:block; margin-top:4px; font-variant-numeric:tabular-nums;">
+        <strong style="color:var(--text);">{{formatBRL .TotalGastoCentavos}}</strong>
+        <span class="muted">· {{formatInt .QtdDespesas}} lançamentos</span>
+      </span>
+    </span>
   </a>
   {{end}}
 </div>
+
+<div class="row no-print" style="justify-content:space-between; margin-top:18px;">
+  <div class="kpi-sub">Mostrando {{len .Items}} resultado(s){{if .Query}} para “{{.Query}}”{{end}}.</div>
+  <div class="row">
+    {{if gt .Offset 0}}<a class="btn btn-sec btn-sm" href="/ui/pessoas?q={{.Query}}&casa={{.Casa}}&uf={{.UF}}&sort={{.Sort}}&offset={{sub .Offset 90}}">← Anterior</a>{{end}}
+    {{if .HasMore}}<a class="btn btn-sm" href="/ui/pessoas?q={{.Query}}&casa={{.Casa}}&uf={{.UF}}&sort={{.Sort}}&offset={{add .Offset 90}}">Próximos →</a>{{end}}
+  </div>
+</div>
 {{else}}
-<div class="card">
-  <p class="muted" style="margin:0;">Nenhum parlamentar encontrado. Acesse <a href="/ui/coletas">Coletas</a> e execute <strong>Camara</strong> ou <strong>Senado</strong>.</p>
+<div class="empty" style="margin-top:16px;">
+  {{if or .Query .Casa .UF}}
+  <h3>Nenhum parlamentar encontrado</h3>
+  <p>Não há registro com esses filtros. Tente remover a UF ou o termo de busca — a base pode não ter coletado essa casa/estado ainda.</p>
+  <div class="empty-actions">
+    <a class="btn btn-sec" href="/ui/pessoas">Limpar filtros</a>
+    <a class="btn" href="/ui/coletas">Coletar Câmara ou Senado</a>
+  </div>
+  {{else}}
+  <h3>A base de parlamentares ainda está vazia</h3>
+  <p>Rode a coleta da Câmara e/ou do Senado para gerar despesas, rankings e perfis. Leva poucos minutos e o progresso aparece em tempo real.</p>
+  <div class="empty-actions">
+    <a class="btn" href="/ui/coletas">Iniciar coleta</a>
+    <a class="btn btn-sec" href="/ui/sobre">Ver fontes</a>
+  </div>
+  {{end}}
 </div>
 {{end}}
 {{end}}

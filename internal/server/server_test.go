@@ -39,6 +39,24 @@ func (f *fakeStore) ListRevisaoMatches(context.Context, string, int) ([]db.Revis
 func (f *fakeStore) SearchCatalogoLexico(context.Context, string, string, int) ([]db.CatalogoItem, error) {
 	return []db.CatalogoItem{{Tipo: "CATMAT", Codigo: "461510", Descricao: "Papel A4", Score: 0.91}}, nil
 }
+func (f *fakeStore) ListParlamentaresSummary(context.Context, string, string, string, string, int, int) ([]db.ParlamentarSummary, error) {
+	return nil, nil
+}
+func (f *fakeStore) ListContratacoesPNCP(context.Context, string, string, int, int) ([]db.ContratacaoPNCPItem, error) {
+	return nil, nil
+}
+func (f *fakeStore) LicitacoesResumo(context.Context) (db.LicitacoesResumo, error) {
+	return db.LicitacoesResumo{}, nil
+}
+func (f *fakeStore) ListSancoes(context.Context, string, string, int, int) ([]db.SancaoItem, error) {
+	return nil, nil
+}
+func (f *fakeStore) ListEmpresas(context.Context, string, int, int) ([]db.EmpresaResumo, error) {
+	return nil, nil
+}
+func (f *fakeStore) GastosPorUF(context.Context, int) ([]db.UFGasto, error) {
+	return nil, nil
+}
 
 func TestServerRoutes(t *testing.T) {
 	col, err := coleta.NewClient(coleta.WithCacheDir(t.TempDir()))
@@ -65,8 +83,8 @@ func TestServerRoutes(t *testing.T) {
 	// UI dashboard
 	recUI := httptest.NewRecorder()
 	h.ServeHTTP(recUI, httptest.NewRequest(http.MethodGet, "/ui", nil))
-	if recUI.Code != http.StatusOK || !strings.Contains(recUI.Body.String(), "5570") {
-		t.Fatalf("unexpected ui response: code=%d", recUI.Code)
+	if recUI.Code != http.StatusOK || !strings.Contains(recUI.Body.String(), "5.570") {
+		t.Fatalf("unexpected ui response: code=%d body=%s", recUI.Code, recUI.Body.String())
 	}
 
 	// API classify

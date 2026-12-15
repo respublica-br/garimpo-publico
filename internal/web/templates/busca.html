@@ -1,0 +1,81 @@
+{{define "content"}}
+<div class="page-head">
+  <div>
+    <h1>Busca global</h1>
+    <p class="sub">Uma busca, todas as fontes: parlamentares, empresas, sanções, licitações, catálogo, municípios e candidaturas.</p>
+  </div>
+</div>
+
+<div class="card">
+  <form class="filters" method="get" action="/ui/busca">
+    <label for="busca-q" style="position:absolute;left:-9999px;">Termo de busca</label>
+    <input id="busca-q" type="search" name="q" value="{{.Query}}" placeholder="Nome, CNPJ, objeto, município, código…">
+    <button class="btn" type="submit">Buscar</button>
+  </form>
+</div>
+
+{{if not .Query}}
+<div class="empty" style="margin-top:16px;">
+  <h3>Digite um termo para começar</h3>
+  <p>A busca consulta todas as bases ao mesmo tempo e agrupa os resultados por tipo de registro.</p>
+  <div class="empty-actions">
+    <a class="chip" href="/ui/busca?q=Dagoberto">Dagoberto</a>
+    <a class="chip" href="/ui/busca?q=Petrobras">Petrobras</a>
+    <a class="chip" href="/ui/busca?q=medicamentos">medicamentos</a>
+    <a class="chip" href="/ui/busca?q=Curitiba">Curitiba</a>
+    <a class="chip" href="/ui/busca?q=construtora">construtora</a>
+  </div>
+  <p class="kpi-sub" style="margin:14px 0 0;">Também é possível navegar direto por <a href="/ui/pessoas">parlamentares</a>, <a href="/ui/empresas">empresas e sanções</a> e <a href="/ui/licitacoes">licitações</a>.</p>
+</div>
+{{else if eq .Total 0}}
+<div class="empty" style="margin-top:16px;">
+  <h3>Nenhum resultado para “{{.Query}}”</h3>
+  <p>Nada encontrado nas bases atuais. Isso pode significar que o termo não existe ou que a fonte correspondente ainda não foi coletada.</p>
+  <div class="empty-actions">
+    <a class="btn btn-sec" href="/ui/busca?q={{.Query}}">Tentar novamente</a>
+    <a class="btn btn-sec" href="/ui/sobre">Ver fontes disponíveis</a>
+    <a class="btn" href="/ui/coletas">Coletar dados</a>
+  </div>
+</div>
+{{else}}
+<p class="kpi-sub" style="margin:16px 0 8px;">{{formatInt .Total}} resultado(s) para “{{.Query}}”</p>
+
+{{range .Grupos}}
+<div class="card" style="margin-bottom:12px;">
+  <h2>{{.Rotulo}} <span class="muted" style="font-weight:500; font-size:12px;">({{len .Items}})</span></h2>
+  <div class="list">
+    {{range .Items}}
+      {{if eq .Categoria "parlamentares"}}
+      <a class="list-item" href="/ui/pessoas/{{.Chave}}">
+        <span class="avatar avatar-sm">{{initials .Titulo}}</span>
+        <span class="grow"><span class="title">{{.Titulo}}</span><span class="meta">{{.Subtitulo}}</span></span>
+        <span class="tag">perfil</span>
+      </a>
+      {{else if eq .Categoria "empresas"}}
+      <a class="list-item" href="/ui/empresas/{{.Chave}}">
+        <span class="avatar avatar-sm">{{initials .Titulo}}</span>
+        <span class="grow"><span class="title">{{.Titulo}}</span><span class="meta">{{.Chave}} · {{.Subtitulo}}</span></span>
+        <span class="value">{{.Detalhe}}</span>
+      </a>
+      {{else if eq .Categoria "sancoes"}}
+      <a class="list-item" href="/ui/empresas/{{digitsOnly .Chave}}">
+        <span class="grow"><span class="title">{{.Titulo}}</span><span class="meta">{{.Subtitulo}} · {{.Detalhe}}</span></span>
+        <span class="value mono">{{digitsOnly .Chave}}</span>
+      </a>
+      {{else if eq .Categoria "pncp"}}
+      <a class="list-item" href="/ui/licitacoes/{{.Chave}}">
+        <span class="grow"><span class="title">{{.Titulo}}</span><span class="meta">{{.Subtitulo}}</span></span>
+        <span class="value">{{.Detalhe}}</span>
+      </a>
+      {{else}}
+      <div class="list-item">
+        <span class="grow"><span class="title">{{.Titulo}}</span><span class="meta">{{.Subtitulo}}{{if .Detalhe}} · {{.Detalhe}}{{end}}</span></span>
+        <span class="tag">{{.Categoria}}</span>
+      </div>
+      {{end}}
+    {{end}}
+  </div>
+</div>
+{{end}}
+{{end}}
+{{end}}

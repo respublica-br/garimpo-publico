@@ -1,31 +1,54 @@
 {{define "content"}}
 <div class="page-head">
-  <h1>Licitacoes Homologadas (PNCP)</h1>
+  <div>
+    <h1>Licitações homologadas</h1>
+    <p class="sub">Contratações públicas do PNCP com valores estimados e homologados, órgão, UF e objeto.</p>
+  </div>
   <div class="row">
-    <a class="btn btn-sec btn-sm" href="/ui/dados?categoria=catalogo">Ver Catalogo CATMAT/CATSER</a>
-    <a class="btn btn-sm" href="/ui/classificador">Testar Classificador IA</a>
+    <a class="btn btn-sec btn-sm" href="/ui/dados?categoria=catalogo">Catálogo CATMAT/CATSER</a>
+    <a class="btn btn-sec btn-sm" href="/ui/classificador">Classificador IA</a>
+  </div>
+</div>
+
+<div class="grid">
+  <div class="stat">
+    <div class="label">Contratações</div>
+    <div class="value">{{formatInt .Resumo.Total}}</div>
+    <div class="note">registros do PNCP</div>
+  </div>
+  <div class="stat">
+    <div class="label">Valor homologado</div>
+    <div class="value" style="font-size:20px;">{{formatBRL .Resumo.SomaHomologadaCentavos}}</div>
+    <div class="note">soma dos contratos</div>
+  </div>
+  <div class="stat">
+    <div class="label">Órgãos</div>
+    <div class="value">{{formatInt .Resumo.Orgaos}}</div>
+    <div class="note">compradores distintos</div>
   </div>
 </div>
 
 <div class="card">
-  <form class="row" method="get" action="/ui/licitacoes">
-    <input type="text" name="q" value="{{.Query}}" placeholder="Buscar por objeto, orgao ou CNPJ..." style="min-width:280px; flex:1;">
-    <input type="text" name="uf" value="{{.UF}}" placeholder="UF" style="width:85px; text-transform:uppercase;">
+  <form class="filters" method="get" action="/ui/licitacoes">
+    <label for="l-q" style="position:absolute;left:-9999px;">Buscar</label>
+    <input id="l-q" type="search" name="q" value="{{.Query}}" placeholder="Objeto, órgão ou CNPJ…">
+    <input type="text" name="uf" value="{{.UF}}" placeholder="UF" maxlength="2" style="width:80px; text-transform:uppercase;" aria-label="UF">
     <button class="btn" type="submit">Filtrar</button>
+    {{if or .Query .UF}}<a class="btn btn-ghost" href="/ui/licitacoes">Limpar</a>{{end}}
   </form>
 </div>
 
-<div class="card">
-  <h2>Contratacoes Homologadas ({{len .Items}})</h2>
+<div class="card" style="margin-top:16px;">
+  <h2>Contratações <span class="muted" style="font-weight:500; font-size:12px;">({{len .Items}})</span></h2>
   {{if .Items}}
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Controle PNCP</th><th>Orgao / UF</th><th>Modalidade</th><th>Objeto</th><th class="num">Estimado</th><th class="num">Homologado</th></tr></thead>
+      <thead><tr><th>Controle PNCP</th><th>Órgão / UF</th><th>Modalidade</th><th>Objeto</th><th class="num">Estimado</th><th class="num">Homologado</th></tr></thead>
       <tbody>
         {{range .Items}}
         <tr>
-          <td class="mono"><a href="/ui/licitacoes/{{.NumeroControlePNCP}}" style="color:var(--accent); font-weight:600;">{{.NumeroControlePNCP}}</a></td>
-          <td><div>{{.NomeOrgao}}</div><div class="kpi-sub">{{.UF}} — {{.CNPJOrgao}}</div></td>
+          <td class="mono"><a href="/ui/licitacoes/{{.NumeroControlePNCP}}">{{.NumeroControlePNCP}}</a></td>
+          <td><div>{{.NomeOrgao}}</div><div class="kpi-sub mono">{{.UF}} · {{.CNPJOrgao}}</div></td>
           <td>{{.Modalidade}}</td>
           <td style="max-width:340px;">{{.Objeto}}</td>
           <td class="num muted">{{formatBRL .ValorEstimadoCentavos}}</td>
@@ -35,8 +58,28 @@
       </tbody>
     </table>
   </div>
+  <div class="row no-print" style="justify-content:space-between; margin-top:14px;">
+    <div class="kpi-sub">{{len .Items}} contratação(ões) exibida(s).</div>
+    <div class="row">
+      {{if gt .Offset 0}}<a class="btn btn-sec btn-sm" href="/ui/licitacoes?q={{.Query}}&uf={{.UF}}&offset={{sub .Offset 50}}">← Anterior</a>{{end}}
+      {{if .HasMore}}<a class="btn btn-sm" href="/ui/licitacoes?q={{.Query}}&uf={{.UF}}&offset={{add .Offset 50}}">Próximas →</a>{{end}}
+    </div>
+  </div>
   {{else}}
-  <p class="muted" style="margin:0;">Nenhuma licitacao homologada ingerida ainda. Acesse <a href="/ui/coletas">Coletas</a> e inicie <strong>3. Baixar &amp; Classificar PNCP</strong>.</p>
+  <div class="empty">
+    {{if or .Query .UF}}
+    <h3>Nenhuma contratação com esses filtros</h3>
+    <p>Tente remover a UF ou usar um termo mais curto no objeto.</p>
+    <div class="empty-actions"><a class="btn btn-sec" href="/ui/licitacoes">Limpar filtros</a></div>
+    {{else}}
+    <h3>A base do PNCP está vazia</h3>
+    <p>Rode a coleta do PNCP para trazer contratações homologadas, itens e órgãos compradores.</p>
+    <div class="empty-actions">
+      <a class="btn" href="/ui/coletas">Iniciar coleta</a>
+      <a class="btn btn-sec" href="/ui/sobre">Ver fontes</a>
+    </div>
+    {{end}}
+  </div>
   {{end}}
 </div>
 {{end}}

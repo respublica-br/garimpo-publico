@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 	"sync"
 
@@ -482,6 +483,21 @@ func (s *PGStore) UpsertPessoaVinculo(ctx context.Context, nome, nomeNorm, cpfHa
 	return err
 }
 
+// reDocumentoComposto casa o ID composto da Camara ("camara:ANO:<sha256>:N"):
+// casa e ano ja sao colunas proprias e participam do indice unico, entao
+// persistir o prefixo duplica ~14 bytes por linha na tabela e no indice.
+var reDocumentoComposto = regexp.MustCompile(`^[a-z]+:[0-9]+:([0-9a-f]{64})(:[0-9]+)?$`)
+
+// normalizeDocumentoHash reduz o ID composto ao sha256 hexadecimal puro,
+// mantendo a unicidade de (casa, ano, documento_hash) — verificado sem
+// colisoes na base existente (migration 00006 faz o mesmo nas linhas antigas).
+func normalizeDocumentoHash(s string) string {
+	if m := reDocumentoComposto.FindStringSubmatch(s); m != nil {
+		return m[1]
+	}
+	return s
+}
+
 func (s *PGStore) UpsertDespesasParlamentares(ctx context.Context, items []DespesaParlamentarItem) (int64, error) {
 	if len(items) == 0 {
 		return 0, nil
@@ -493,7 +509,7 @@ func (s *PGStore) UpsertDespesasParlamentares(ctx context.Context, items []Despe
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 			ON CONFLICT (casa, ano, documento_hash) DO NOTHING`,
 			it.Casa, it.IDCasa, it.Ano, it.Mes, it.FornecedorNome, it.FornecedorDoc,
-			it.Categoria, it.ValorCentavos, it.ValorBruto, it.DocumentoHash, nullableID(it.ColetaID),
+			it.Categoria, it.ValorCentavos, it.ValorBruto, normalizeDocumentoHash(it.DocumentoHash), nullableID(it.ColetaID),
 		)
 	}
 	return execBatch(ctx, s.pool, batch)
@@ -1114,6 +1130,115 @@ func (s *PGStore) GetContratacaoProfile(ctx context.Context, numeroControle stri
 		}
 	}
 	return prof, nil
+}
+
+// ListEmpresas lists company roots without requiring a query: empty query
+// returns the largest companies by capital, a query ranks by name similarity.
+func (s *PGStore) ListEmpresas(ctx context.Context, query string, limit, offset int) ([]EmpresaResumo, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 30
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT e.cnpj_raiz, e.razao_social, e.natureza_juridica, e.porte, e.capital_social_centavos,
+		       (SELECT count(*) FROM estabelecimentos st WHERE st.cnpj_raiz = e.cnpj_raiz) AS qtd
+		FROM empresas e
+		WHERE ($1 = ''
+		       OR e.razao_normalizada ILIKE '%' || unaccent(lower($1)) || '%'
+		       OR e.cnpj_raiz LIKE $1 || '%')
+		ORDER BY
+			CASE WHEN $1 = '' THEN 0 ELSE similarity(e.razao_normalizada, unaccent(lower($1))) END DESC,
+			e.capital_social_centavos DESC,
+			e.razao_social ASC
+		LIMIT $2 OFFSET $3`,
+		strings.TrimSpace(query), limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []EmpresaResumo
+	for rows.Next() {
+		var e EmpresaResumo
+		if err := rows.Scan(&e.CNPJRaiz, &e.RazaoSocial, &e.NaturezaJuridica, &e.Porte, &e.CapitalSocialCentavos, &e.QtdEstabelecimentos); err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+// ListSancoes lists sanctions without requiring a query, newest first,
+// optionally filtered by free text and by sanction type.
+func (s *PGStore) ListSancoes(ctx context.Context, query, tipo string, limit, offset int) ([]SancaoItem, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 30
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT cadastro, documento, nome, orgao_sancionador, tipo_sancao, data_inicio, data_fim, snapshot_data
+		FROM sancoes
+		WHERE ($1 = '' OR nome ILIKE '%' || $1 || '%' OR documento LIKE '%' || $1 || '%')
+		  AND ($2 = '' OR tipo_sancao ILIKE '%' || $2 || '%')
+		ORDER BY data_inicio DESC NULLS LAST, id DESC
+		LIMIT $3 OFFSET $4`,
+		strings.TrimSpace(query), strings.TrimSpace(tipo), limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []SancaoItem
+	for rows.Next() {
+		var sn SancaoItem
+		if err := rows.Scan(&sn.Cadastro, &sn.Documento, &sn.Nome, &sn.OrgaoSancionador, &sn.TipoSancao, &sn.DataInicio, &sn.DataFim, &sn.SnapshotData); err != nil {
+			return nil, err
+		}
+		out = append(out, sn)
+	}
+	return out, rows.Err()
+}
+
+// GastosPorUF aggregates parliamentary spending per state (largest first).
+func (s *PGStore) GastosPorUF(ctx context.Context, limit int) ([]UFGasto, error) {
+	if limit <= 0 || limit > 27 {
+		limit = 10
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT p.uf, COALESCE(SUM(d.valor_centavos), 0), COUNT(*), COUNT(DISTINCT p.id_casa)
+		FROM despesas_parlamentares d
+		JOIN parlamentares p ON p.casa = d.casa AND p.id_casa = d.id_casa
+		WHERE p.uf <> ''
+		GROUP BY p.uf
+		ORDER BY 2 DESC
+		LIMIT $1`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []UFGasto
+	for rows.Next() {
+		var u UFGasto
+		if err := rows.Scan(&u.UF, &u.TotalCentavos, &u.QtdDespesas, &u.Parlamentares); err != nil {
+			return nil, err
+		}
+		out = append(out, u)
+	}
+	return out, rows.Err()
+}
+
+// LicitacoesResumo returns totals for the PNCP contract base.
+func (s *PGStore) LicitacoesResumo(ctx context.Context) (LicitacoesResumo, error) {
+	var r LicitacoesResumo
+	err := s.pool.QueryRow(ctx, `
+		SELECT COUNT(*), COALESCE(SUM(valor_homologado_centavos), 0), COUNT(DISTINCT cnpj_orgao)
+		FROM contratacoes_pncp`).Scan(&r.Total, &r.SomaHomologadaCentavos, &r.Orgaos)
+	return r, err
 }
 
 func digitsOnly(s string) string {

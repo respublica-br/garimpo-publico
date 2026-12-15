@@ -1,33 +1,36 @@
 {{define "content"}}
 <div class="page-head">
-  <h1>Empresas e Sancoes</h1>
-  <div class="kpi-sub">Consulte qualquer CNPJ (14 ou raiz 8), razao social ou registro em CEIS/CNEP/TCU</div>
+  <div>
+    <h1>Empresas e sanções</h1>
+    <p class="sub">CNPJ (completo ou raiz de 8 dígitos), razão social e registros de sanção em CEIS, CNEP e TCU.</p>
+  </div>
+  <a class="btn btn-sec btn-sm" href="/ui/sobre">Fontes e método</a>
 </div>
 
 <div class="card">
-  <form class="row" method="get" action="/ui/empresas">
-    <select name="aba">
-      <option value="empresas" {{if ne .Aba "sancoes"}}selected{{end}}>Empresas (RFB)</option>
-      <option value="sancoes" {{if eq .Aba "sancoes"}}selected{{end}}>Sancoes (CEIS/CNEP/TCU)</option>
+  <form class="filters" method="get" action="/ui/empresas">
+    <select name="aba" aria-label="Base">
+      <option value="empresas" {{if ne .Aba "sancoes"}}selected{{end}}>Empresas (Receita)</option>
+      <option value="sancoes" {{if eq .Aba "sancoes"}}selected{{end}}>Sanções (CEIS/CNEP/TCU)</option>
     </select>
-    <input type="text" name="q" value="{{.Query}}" placeholder="Digite CNPJ, nome da empresa ou sancionado..." style="min-width:280px; flex:1;">
+    <label for="e-q" style="position:absolute;left:-9999px;">Termo</label>
+    <input id="e-q" type="search" name="q" value="{{.Query}}" placeholder="CNPJ, razão social ou nome do sancionado…">
     <button class="btn" type="submit">Consultar</button>
+    {{if .Query}}<a class="btn btn-ghost" href="/ui/empresas?aba={{.Aba}}">Limpar</a>{{end}}
   </form>
 </div>
 
 {{if .Query}}
-<div class="card">
-  <h2>Resultados ({{len .Results}})</h2>
+<div class="card" style="margin-top:16px;">
+  <h2>Resultados da busca <span class="muted" style="font-weight:500; font-size:12px;">({{len .Results}})</span></h2>
   {{if .Results}}
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Chave / Documento</th><th>Nome / Razao Social</th><th>Informacao</th><th>Detalhe</th></tr></thead>
+      <thead><tr><th>Chave / Documento</th><th>Nome / Razão social</th><th>Informação</th><th>Detalhe</th></tr></thead>
       <tbody>
         {{range .Results}}
         <tr>
-          <td class="mono">
-            <a href="/ui/empresas/{{digitsOnly .Chave}}" style="color:var(--accent); font-weight:600;">{{.Chave}}</a>
-          </td>
+          <td class="mono"><a href="/ui/empresas/{{digitsOnly .Chave}}">{{.Chave}}</a></td>
           <td>{{.Titulo}}</td>
           <td>{{.Subtitulo}}</td>
           <td class="muted">{{.Detalhe}}</td>
@@ -37,12 +40,89 @@
     </table>
   </div>
   {{else}}
-  <p class="muted" style="margin:0;">Nenhum registro encontrado para "{{.Query}}".</p>
+  <div class="empty-inline">Nenhum registro para “{{.Query}}” nesta base. Tente outro termo ou troque de aba.</div>
   {{end}}
 </div>
+
+{{else if eq .Aba "sancoes"}}
+<div class="card" style="margin-top:16px;">
+  <h2>Sanções recentes</h2>
+  <p class="kpi-sub" style="margin-top:0;">Cadastros de empresas e pessoas impedidas ou punidas por órgãos públicos.</p>
+  {{if .Sancoes}}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Nome</th><th>Documento</th><th>Tipo</th><th>Órgão</th><th>Início</th><th>Fim</th></tr></thead>
+      <tbody>
+        {{range .Sancoes}}
+        <tr>
+          <td><a href="/ui/empresas/{{digitsOnly .Documento}}">{{.Nome}}</a></td>
+          <td class="mono">{{.Documento}}</td>
+          <td><span class="tag">{{.TipoSancao}}</span></td>
+          <td>{{.OrgaoSancionador}}</td>
+          <td class="nowrap">{{.DataInicio}}</td>
+          <td class="nowrap muted">{{.DataFim}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  <div class="row no-print" style="justify-content:space-between; margin-top:14px;">
+    <div class="kpi-sub">{{len .Sancoes}} registro(s) exibido(s).</div>
+    <div class="row">
+      {{if gt .Offset 0}}<a class="btn btn-sec btn-sm" href="/ui/empresas?aba=sancoes&offset={{sub .Offset 50}}">← Anterior</a>{{end}}
+      {{if .HasMore}}<a class="btn btn-sm" href="/ui/empresas?aba=sancoes&offset={{add .Offset 50}}">Próximos →</a>{{end}}
+    </div>
+  </div>
+  {{else}}
+  <div class="empty">
+    <h3>Nenhuma sanção coletada</h3>
+    <p>Rode a coleta de CEIS/CNEP/TCU para popular esta base. Ela cruza com o CNPJ das empresas e com o CPF/CNPJ de fornecedores.</p>
+    <div class="empty-actions"><a class="btn" href="/ui/coletas">Iniciar coleta</a></div>
+  </div>
+  {{end}}
+</div>
+
 {{else}}
-<div class="card">
-  <p class="muted" style="margin:0;">Digite um CNPJ ou nome acima, ou clique em qualquer fornecedor dentro do perfil de um parlamentar em <a href="/ui/pessoas">Pessoas</a> para abrir o dossie cruzado da empresa.</p>
+<div class="card" style="margin-top:16px;">
+  <div class="section-head" style="margin:0 0 10px;">
+    <h2>Empresas por capital social</h2>
+    <span class="kpi-sub">{{formatInt .Stats.Empresas}} empresas na base</span>
+  </div>
+  {{if .Empresas}}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>CNPJ raiz</th><th>Razão social</th><th>Porte</th><th>Natureza</th><th class="num">Capital social</th><th class="num">Estab.</th></tr></thead>
+      <tbody>
+        {{range .Empresas}}
+        <tr>
+          <td class="mono"><a href="/ui/empresas/{{.CNPJRaiz}}">{{.CNPJRaiz}}</a></td>
+          <td>{{.RazaoSocial}}</td>
+          <td>{{.Porte}}</td>
+          <td class="muted">{{.NaturezaJuridica}}</td>
+          <td class="num">{{formatBRL .CapitalSocialCentavos}}</td>
+          <td class="num">{{formatInt .QtdEstabelecimentos}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  <div class="row no-print" style="justify-content:space-between; margin-top:14px;">
+    <div class="kpi-sub">{{len .Empresas}} empresa(s) exibida(s).</div>
+    <div class="row">
+      {{if gt .Offset 0}}<a class="btn btn-sec btn-sm" href="/ui/empresas?offset={{sub .Offset 30}}">← Anterior</a>{{end}}
+      {{if .HasMore}}<a class="btn btn-sm" href="/ui/empresas?offset={{add .Offset 30}}">Próximos →</a>{{end}}
+    </div>
+  </div>
+  {{else}}
+  <div class="empty">
+    <h3>A base de empresas está vazia</h3>
+    <p>Rode a coleta da Receita Federal (CNPJ) para navegar por empresas, sócios e estabelecimentos. Depois, o dossiê de cada empresa cruza sanções e contratos públicos.</p>
+    <div class="empty-actions">
+      <a class="btn" href="/ui/coletas">Iniciar coleta</a>
+      <a class="btn btn-sec" href="/ui/sobre">Ver fontes</a>
+    </div>
+  </div>
+  {{end}}
 </div>
 {{end}}
 {{end}}

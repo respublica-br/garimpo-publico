@@ -1,0 +1,192 @@
+{{define "content"}}
+<section class="hero">
+  <h1>Dados públicos brasileiros, prontos para consultar.</h1>
+  <p class="lede">Parlamentares e suas despesas, empresas, sanções, licitações e candidaturas — cada registro com a fonte original, data de coleta e hash de proveniência.</p>
+  <form method="get" action="/ui/busca" role="search">
+    <label for="hero-q" style="position:absolute;left:-9999px;">Buscar em todas as fontes</label>
+    <input id="hero-q" type="search" name="q" placeholder="Busque por nome, CNPJ, objeto de licitação, município…" autocomplete="off">
+    <button class="btn btn-lg" type="submit">Buscar</button>
+  </form>
+  <div class="hints">
+    <span>Experimente:</span>
+    <a class="chip" href="/ui/busca?q=Dagoberto">Dagoberto</a>
+    <a class="chip" href="/ui/busca?q=Petrobras">Petrobras</a>
+    <a class="chip" href="/ui/busca?q=medicamentos">medicamentos</a>
+    <a class="chip" href="/ui/busca?q=Curitiba">Curitiba</a>
+  </div>
+</section>
+
+<div class="grid">
+  <div class="stat">
+    <div class="label">Parlamentares</div>
+    <div class="value">{{formatInt .Stats.Parlamentares}}</div>
+    <div class="note"><a href="/ui/pessoas">ver todos →</a></div>
+  </div>
+  <div class="stat">
+    <div class="label">Despesas registradas</div>
+    <div class="value">{{formatInt .Stats.DespesasParlamentares}}</div>
+    <div class="note">CEAP / CEAPS com nota fiscal</div>
+  </div>
+  <div class="stat">
+    <div class="label">Empresas</div>
+    <div class="value">{{formatInt .Stats.Empresas}}</div>
+    <div class="note"><a href="/ui/empresas">consultar CNPJ →</a></div>
+  </div>
+  <div class="stat">
+    <div class="label">Sanções registradas</div>
+    <div class="value">{{formatInt .Stats.Sancoes}}</div>
+    <div class="note">CEIS · CNEP · TCU</div>
+  </div>
+  <div class="stat">
+    <div class="label">Licitações (PNCP)</div>
+    <div class="value">{{formatInt .Stats.ContratacoesPNCP}}</div>
+    <div class="note">{{formatInt .Stats.ItensPNCP}} itens catalogados</div>
+  </div>
+  <div class="stat">
+    <div class="label">Candidaturas (TSE)</div>
+    <div class="value">{{formatInt .Stats.CandidaturasTSE}}</div>
+    <div class="note">histórico eleitoral</div>
+  </div>
+  <div class="stat">
+    <div class="label">Municípios</div>
+    <div class="value">{{formatInt .Stats.Municipios}}</div>
+    <div class="note">{{.Stats.UFs}} UFs · base territorial IBGE</div>
+  </div>
+</div>
+
+{{if not .HasData}}
+<div class="empty" style="margin-bottom:22px;">
+  <h3>A base ainda está vazia</h3>
+  <p>O Garimpo não inventa dados: as páginas mostram o que já foi coletado das fontes oficiais. Para começar, execute uma coleta — em poucos minutos há conteúdo aqui.</p>
+  <ol class="steps" style="margin-bottom:14px;">
+    <li><div><strong>Escolha uma fonte</strong><div class="muted">Câmara, Senado, PNCP, Receita Federal, CEIS/CNEP e TSE estão disponíveis.</div></div></li>
+    <li><div><strong>Inicie a coleta</strong><div class="muted">O progresso aparece em tempo real, com logs e checkpoints.</div></div></li>
+    <li><div><strong>Volte para explorar</strong><div class="muted">Rankings, gráficos e dossiês cruzados aparecem automaticamente.</div></div></li>
+  </ol>
+  <div class="empty-actions">
+    <a class="btn" href="/ui/coletas">Ir para Coletas</a>
+    <a class="btn btn-sec" href="/ui/sobre">Ver fontes e método</a>
+  </div>
+</div>
+{{else}}
+
+<div class="split" style="margin-bottom:16px;">
+  <div class="card">
+    <div class="section-head" style="margin:0 0 10px;">
+      <h2>Onde o dinheiro foi gasto</h2>
+      <a href="/ui/pessoas">Ver parlamentares →</a>
+    </div>
+    <p class="kpi-sub" style="margin:0 0 10px;">Despesas da cota parlamentar por estado (CEAP/CEAPS), com base em todas as notas coletadas.</p>
+    {{.UFChartSVG}}
+  </div>
+
+  <div class="card">
+    <div class="section-head" style="margin:0 0 10px;">
+      <h2>Maiores gastos</h2>
+      <a href="/ui/pessoas?sort=gasto">Ranking completo →</a>
+    </div>
+    {{if .TopParlamentares}}
+    <div class="list">
+      {{range $i, $p := .TopParlamentares}}
+      <a class="list-item" href="/ui/pessoas/{{$p.Casa}}/{{$p.IDCasa}}">
+        <span class="rank">{{$i}}</span>
+        {{if $p.URLFoto}}<img class="avatar avatar-sm" src="{{$p.URLFoto}}" alt="" loading="lazy" onerror="this.style.display='none'">{{else}}<span class="avatar avatar-sm">{{initials $p.Nome}}</span>{{end}}
+        <span class="grow">
+          <span class="title">{{$p.Nome}}</span>
+          <span class="meta">{{$p.Partido}}{{if $p.UF}} / {{$p.UF}}{{end}} · {{formatInt $p.QtdDespesas}} lançamentos</span>
+        </span>
+        <span class="value">{{formatBRL $p.TotalGastoCentavos}}</span>
+      </a>
+      {{end}}
+    </div>
+    {{else}}
+    <div class="empty-inline">Nenhuma despesa parlamentar coletada ainda.</div>
+    {{end}}
+  </div>
+</div>
+
+<div class="split" style="margin-bottom:16px;">
+  <div class="card">
+    <div class="section-head" style="margin:0 0 10px;">
+      <h2>Licitações recentes</h2>
+      <a href="/ui/licitacoes">Ver todas →</a>
+    </div>
+    {{if .UltimasLicitacoes}}
+    <div class="list">
+      {{range .UltimasLicitacoes}}
+      <a class="list-item" href="/ui/licitacoes/{{.NumeroControlePNCP}}">
+        <span class="grow">
+          <span class="title">{{.Objeto}}</span>
+          <span class="meta">{{.NomeOrgao}}{{if .UF}} · {{.UF}}{{end}} · {{.Modalidade}}</span>
+        </span>
+        <span class="value">{{formatBRL .ValorHomologadoCentavos}}</span>
+      </a>
+      {{end}}
+    </div>
+    {{else}}
+    <div class="empty-inline">Nenhuma contratação do PNCP coletada ainda.</div>
+    {{end}}
+    {{if gt .Licitacoes.Total 0}}
+    <p class="kpi-sub" style="margin:10px 0 0;">
+      {{formatInt .Licitacoes.Total}} contratações · {{formatBRL .Licitacoes.SomaHomologadaCentavos}} homologados · {{formatInt .Licitacoes.Orgaos}} órgãos
+    </p>
+    {{end}}
+  </div>
+
+  <div class="card">
+    <div class="section-head" style="margin:0 0 10px;">
+      <h2>Sanções recentes</h2>
+      <a href="/ui/empresas?aba=sancoes">Ver todas →</a>
+    </div>
+    {{if .Sancoes}}
+    <div class="list">
+      {{range .Sancoes}}
+      <a class="list-item" href="/ui/empresas/{{digitsOnly .Documento}}">
+        <span class="grow">
+          <span class="title">{{.Nome}}</span>
+          <span class="meta">{{.TipoSancao}} · {{.OrgaoSancionador}}</span>
+        </span>
+        <span class="tag">{{.DataInicio}}</span>
+      </a>
+      {{end}}
+    </div>
+    {{else}}
+    <div class="empty-inline">Nenhuma sanção coletada ainda.</div>
+    {{end}}
+  </div>
+</div>
+
+<div class="card">
+  <div class="section-head" style="margin:0 0 10px;">
+    <h2>Empresas por capital social</h2>
+    <a href="/ui/empresas">Explorar empresas →</a>
+  </div>
+  {{if .Empresas}}
+  <div class="grid-3">
+    {{range .Empresas}}
+    <a class="person-card" href="/ui/empresas/{{.CNPJRaiz}}">
+      <span class="avatar avatar-sm">{{initials .RazaoSocial}}</span>
+      <span style="min-width:0; flex:1;">
+        <span class="title" style="display:block; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{.RazaoSocial}}</span>
+        <span class="meta" style="display:block;">{{.CNPJRaiz}} · {{.Porte}}</span>
+        <span class="meta" style="display:block;">{{formatBRL .CapitalSocialCentavos}} · {{formatInt .QtdEstabelecimentos}} estab.</span>
+      </span>
+    </a>
+    {{end}}
+  </div>
+  {{else}}
+  <div class="empty-inline">Nenhuma empresa coletada ainda.</div>
+  {{end}}
+</div>
+{{end}}
+
+<div class="card" style="margin-top:16px;">
+  <div class="row" style="justify-content:space-between;">
+    <div>
+      <h2 style="margin:0 0 4px;">Proveniência em cada registro</h2>
+      <p class="kpi-sub" style="margin:0;">Toda linha guarda URL da fonte, data da coleta, hash SHA-256 e licença. Nada é inferido — a IA só sugere classificação e passa por revisão humana.</p>
+    </div>
+    <a class="btn btn-sec" href="/ui/sobre">Como funciona</a>
+  </div>
+</div>
+{{end}}

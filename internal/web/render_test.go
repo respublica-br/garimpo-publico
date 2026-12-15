@@ -44,7 +44,7 @@ func TestRenderDashboardAndSVGCharts(t *testing.T) {
 	}
 
 	out := buf.String()
-	for _, want := range []string{"Garimpo Publico", "25.0 MB", "<svg", "5.570", "450", "classificar_catalogo"} {
+	for _, want := range []string{"Garimpo Público", "25.0 MB", "<svg", "5.570", "450", "classificar_catalogo"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("expected %q in rendered dashboard HTML", want)
 		}

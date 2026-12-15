@@ -331,6 +331,31 @@ type SearchResultItem struct {
 	Detalhe   string `json:"detalhe"`
 }
 
+// EmpresaResumo is a compact company row for browse listings (no search required).
+type EmpresaResumo struct {
+	CNPJRaiz              string `json:"cnpj_raiz"`
+	RazaoSocial           string `json:"razao_social"`
+	NaturezaJuridica      string `json:"natureza_juridica"`
+	Porte                 string `json:"porte"`
+	CapitalSocialCentavos int64  `json:"capital_social_centavos"`
+	QtdEstabelecimentos   int64  `json:"qtd_estabelecimentos"`
+}
+
+// UFGasto aggregates parliamentary spending per state.
+type UFGasto struct {
+	UF            string `json:"uf"`
+	TotalCentavos int64  `json:"total_centavos"`
+	QtdDespesas   int64  `json:"qtd_despesas"`
+	Parlamentares int64  `json:"parlamentares"`
+}
+
+// LicitacoesResumo aggregates the PNCP contract base.
+type LicitacoesResumo struct {
+	Total                  int64 `json:"total"`
+	SomaHomologadaCentavos int64 `json:"soma_homologada_centavos"`
+	Orgaos                 int64 `json:"orgaos"`
+}
+
 // ParlamentarSummary combines a parliamentarian row with aggregated expense totals.
 type ParlamentarSummary struct {
 	Casa               string `json:"casa"`
@@ -535,6 +560,10 @@ type Store interface {
 	GetEmpresaProfile(ctx context.Context, doc string) (*EmpresaProfile, error)
 	ListContratacoesPNCP(ctx context.Context, query, uf string, limit, offset int) ([]ContratacaoPNCPItem, error)
 	GetContratacaoProfile(ctx context.Context, numeroControle string) (*ContratacaoProfile, error)
+	ListEmpresas(ctx context.Context, query string, limit, offset int) ([]EmpresaResumo, error)
+	ListSancoes(ctx context.Context, query, tipo string, limit, offset int) ([]SancaoItem, error)
+	GastosPorUF(ctx context.Context, limit int) ([]UFGasto, error)
+	LicitacoesResumo(ctx context.Context) (LicitacoesResumo, error)
 
 	CreateRevisaoMatch(ctx context.Context, in RevisaoMatchInput) (int64, error)
 	ListRevisaoMatches(ctx context.Context, status string, limit int) ([]RevisaoMatch, error)

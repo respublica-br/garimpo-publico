@@ -61,11 +61,20 @@ func NewRenderer() (*Renderer, error) {
 			}
 			return fmt.Sprintf("%.1f min", sec/60.0)
 		},
+		"add": func(a, b int) int { return a + b },
+		"sub": func(a, b int) int {
+			if a < b {
+				return 0
+			}
+			return a - b
+		},
 	}
 
 	pageNames := []string{
+		"overview.html",
 		"dashboard.html",
 		"coletas.html",
+		"busca.html",
 		"dados.html",
 		"classificador.html",
 		"revisao.html",
@@ -75,6 +84,7 @@ func NewRenderer() (*Renderer, error) {
 		"empresa_detalhe.html",
 		"licitacoes.html",
 		"licitacao_detalhe.html",
+		"sobre.html",
 	}
 	pages := make(map[string]*template.Template, len(pageNames))
 	for _, p := range pageNames {
@@ -109,6 +119,79 @@ func (r *Renderer) RenderDashboard(w io.Writer, d DashboardData) error {
 	d.TokensChartSVG = template.HTML(BuildTokensSVG(d.IAMetrics.PorDia))
 	d.DBChartSVG = template.HTML(BuildDBVolumeSVG(d.Stats))
 	return r.pages["dashboard.html"].ExecuteTemplate(w, "layout", d)
+}
+
+// OverviewData holds the data-first home page: curated entry points, live
+// indicators and highlighted records — content is visible before any search.
+type OverviewData struct {
+	Title             string
+	ActiveNav         string
+	Query             string
+	Stats             db.DBStats
+	DBSizeHuman       string
+	HasData           bool
+	TopParlamentares  []db.ParlamentarSummary
+	UltimasLicitacoes []db.ContratacaoPNCPItem
+	Licitacoes        db.LicitacoesResumo
+	Sancoes           []db.SancaoItem
+	Empresas          []db.EmpresaResumo
+	UFs               []db.UFGasto
+	UFChartSVG        template.HTML
+	Ollama            ollama.HealthStatus
+}
+
+// RenderOverview renders the explore-first home page.
+func (r *Renderer) RenderOverview(w io.Writer, d OverviewData) error {
+	d.Title = "Visão geral"
+	d.ActiveNav = "overview"
+	d.DBSizeHuman = FormatBytes(d.Stats.DatabaseBytes)
+	d.UFChartSVG = template.HTML(BuildUFGastoSVG(d.UFs))
+	d.HasData = d.Stats.Parlamentares > 0 || d.Stats.Empresas > 0 || d.Stats.ContratacoesPNCP > 0 ||
+		d.Stats.Sancoes > 0 || d.Stats.CandidaturasTSE > 0 || d.Stats.Municipios > 0
+	return r.pages["overview.html"].ExecuteTemplate(w, "layout", d)
+}
+
+// BuscaGrupo is one category block on the global search page.
+type BuscaGrupo struct {
+	Categoria string
+	Rotulo    string
+	Items     []db.SearchResultItem
+}
+
+// BuscaData holds view data for /ui/busca (global search).
+type BuscaData struct {
+	Title     string
+	ActiveNav string
+	Query     string
+	Categoria string
+	Stats     db.DBStats
+	Results   []db.SearchResultItem
+	Grupos    []BuscaGrupo
+	Total     int64
+}
+
+// RenderBusca renders the global search page.
+func (r *Renderer) RenderBusca(w io.Writer, d BuscaData) error {
+	d.Title = "Busca"
+	d.ActiveNav = "busca"
+	return r.pages["busca.html"].ExecuteTemplate(w, "layout", d)
+}
+
+// SobreData holds view data for /ui/sobre (sources and method).
+type SobreData struct {
+	Title       string
+	ActiveNav   string
+	Stats       db.DBStats
+	DBSizeHuman string
+	Sources     []ingest.SourceInfo
+}
+
+// RenderSobre renders the sources & method page.
+func (r *Renderer) RenderSobre(w io.Writer, d SobreData) error {
+	d.Title = "Fontes e método"
+	d.ActiveNav = "sobre"
+	d.DBSizeHuman = FormatBytes(d.Stats.DatabaseBytes)
+	return r.pages["sobre.html"].ExecuteTemplate(w, "layout", d)
 }
 
 // ColetasData holds view data for /ui/coletas.
@@ -185,6 +268,8 @@ type PessoasData struct {
 	Casa      string
 	UF        string
 	Sort      string
+	Offset    int
+	HasMore   bool
 	Items     []db.ParlamentarSummary
 }
 
@@ -215,7 +300,13 @@ type EmpresasData struct {
 	ActiveNav string
 	Aba       string
 	Query     string
+	Tipo      string
+	Offset    int
+	HasMore   bool
+	Stats     db.DBStats
 	Results   []db.SearchResultItem
+	Empresas  []db.EmpresaResumo
+	Sancoes   []db.SancaoItem
 }
 
 func (r *Renderer) RenderEmpresas(w io.Writer, d EmpresasData) error {
@@ -243,6 +334,9 @@ type LicitacoesData struct {
 	ActiveNav string
 	Query     string
 	UF        string
+	Offset    int
+	HasMore   bool
+	Resumo    db.LicitacoesResumo
 	Items     []db.ContratacaoPNCPItem
 }
 
@@ -312,6 +406,55 @@ func BuildYearlyExpenseSVG(years []db.YearlyExpense) string {
 	}
 	sb.WriteString(`</svg>`)
 	return sb.String()
+}
+
+// BuildUFGastoSVG renders a horizontal bar chart of parliamentary expenses by state.
+func BuildUFGastoSVG(ufs []db.UFGasto) string {
+	if len(ufs) == 0 {
+		return `<div class="empty-inline">Sem despesas parlamentares por UF ainda. Rode a coleta da Câmara ou do Senado.</div>`
+	}
+	var maxVal int64 = 1
+	for _, u := range ufs {
+		if u.TotalCentavos > maxVal {
+			maxVal = u.TotalCentavos
+		}
+	}
+	const width = 520
+	const rowH = 30
+	const barMaxW = 300
+	const labelX = 34
+	const valueX = 500
+	height := len(ufs)*rowH + 6
+
+	var sb strings.Builder
+	fmt.Fprintf(&sb, `<svg viewBox="0 0 %d %d" role="img" aria-label="Despesas parlamentares por estado" style="width:100%%;height:auto;display:block;">`, width, height)
+	for i, u := range ufs {
+		y := 6 + i*rowH
+		w := int(float64(u.TotalCentavos) / float64(maxVal) * barMaxW)
+		if u.TotalCentavos > 0 && w < 4 {
+			w = 4
+		}
+		fmt.Fprintf(&sb, `<text x="0" y="%d" font-size="11" font-weight="600" fill="currentColor">%s</text>`,
+			y+13, html.EscapeString(u.UF))
+		fmt.Fprintf(&sb, `<rect x="%d" y="%d" width="%d" height="14" rx="4" fill="currentColor" opacity="0.10"/>`, labelX, y+2, barMaxW)
+		fmt.Fprintf(&sb, `<rect x="%d" y="%d" width="%d" height="14" rx="4" fill="currentColor" opacity="0.85"><title>%s: %s em %d lançamentos</title></rect>`,
+			labelX, y+2, w, html.EscapeString(u.UF), html.EscapeString(FormatBRL(u.TotalCentavos)), u.QtdDespesas)
+		fmt.Fprintf(&sb, `<text x="%d" y="%d" font-size="11" text-anchor="end" fill="currentColor" opacity="0.7">%s</text>`,
+			valueX, y+13, html.EscapeString(shortBRL(u.TotalCentavos)))
+	}
+	sb.WriteString(`</svg>`)
+	return sb.String()
+}
+
+// shortBRL compresses cents into "R$ 1,2 mi" / "R$ 340 mil" for chart axes.
+func shortBRL(cents int64) string {
+	if cents >= 100_000_000_00 {
+		return fmt.Sprintf("R$ %.1f mi", float64(cents)/100_000_000_00)
+	}
+	if cents >= 1_000_00 {
+		return fmt.Sprintf("R$ %.0f mil", float64(cents)/1_000_00)
+	}
+	return FormatBRL(cents)
 }
 
 // FormatBRL formats integer cents as Brazilian Real (e.g., R$ 1.234,56) without floats.

@@ -1,0 +1,70 @@
+{{define "content"}}
+<div class="page-head">
+  <div>
+    <h1>Fontes e método</h1>
+    <p class="sub">De onde vêm os dados, como são coletados e por que cada número pode ser auditado até a origem.</p>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h2>Proveniência por registro</h2>
+    <p style="margin-top:0;">Cada linha do banco guarda metadados de coleta: URL de origem, data/hora, hash SHA-256 do payload, ETag e licença. Assim é possível reconstruir exatamente de qual resposta oficial um dado veio.</p>
+    <ul style="margin:0; padding-left:18px;">
+      <li><strong>Nada é inferido para exibição.</strong> Nomes, valores e vínculos são cópias dos arquivos oficiais.</li>
+      <li><strong>IA só sugere classificação.</strong> O classificador CATMAT/CATSER propõe, e a fila de revisão humana confirma ou rejeita.</li>
+      <li><strong>Coleções são versionadas.</strong> Cada execução é registrada com contadores, duração e erros.</li>
+      <li><strong>Coleta educada.</strong> Downloads em paralelo com limite de concorrência para não sobrecarregar as APIs públicas.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Volume atual</h2>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px;">
+      <div><div class="kpi-label">Banco</div><div class="kpi-val">{{.DBSizeHuman}}</div></div>
+      <div><div class="kpi-label">Parlamentares</div><div class="kpi-val">{{formatInt .Stats.Parlamentares}}</div></div>
+      <div><div class="kpi-label">Despesas</div><div class="kpi-val">{{formatInt .Stats.DespesasParlamentares}}</div></div>
+      <div><div class="kpi-label">Empresas</div><div class="kpi-val">{{formatInt .Stats.Empresas}}</div></div>
+      <div><div class="kpi-label">Sanções</div><div class="kpi-val">{{formatInt .Stats.Sancoes}}</div></div>
+      <div><div class="kpi-label">Licitações</div><div class="kpi-val">{{formatInt .Stats.ContratacoesPNCP}}</div></div>
+      <div><div class="kpi-label">Itens PNCP</div><div class="kpi-val">{{formatInt .Stats.ItensPNCP}}</div></div>
+      <div><div class="kpi-label">Candidaturas</div><div class="kpi-val">{{formatInt .Stats.CandidaturasTSE}}</div></div>
+      <div><div class="kpi-label">Municípios</div><div class="kpi-val">{{formatInt .Stats.Municipios}}</div></div>
+      <div><div class="kpi-label">Catálogo</div><div class="kpi-val">{{formatInt .Stats.CatalogoCompras}}</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="card" style="margin-top:16px;">
+  <h2>Fontes coletáveis</h2>
+  <p class="kpi-sub" style="margin-top:0;">Pipelines disponíveis no coletor. Cada um é idempotente e pode ser executado novamente sem duplicar registros.</p>
+  {{if .Sources}}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Fonte</th><th>O que traz</th><th></th></tr></thead>
+      <tbody>
+        {{range .Sources}}
+        <tr>
+          <td class="mono">{{.Name}}</td>
+          <td>{{.Description}}</td>
+          <td class="num"><a class="btn btn-sec btn-sm" href="/ui/coletas">Coletar</a></td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <div class="empty-inline">Nenhuma fonte registrada.</div>
+  {{end}}
+</div>
+
+<div class="card" style="margin-top:16px;">
+  <h2>Licença e uso</h2>
+  <p style="margin-top:0;">O código deste portal é aberto (MIT). Os dados pertencem às fontes originais e são redistribuídos conforme suas licenças de dados abertos. Ao citar um número, prefira citar também a fonte e a data da coleta indicadas no próprio registro.</p>
+  <div class="row">
+    <a class="btn btn-sec" href="https://github.com/respublica-br/garimpo-publico" rel="noopener">Código no GitHub</a>
+    <a class="btn btn-sec" href="/ui/coletas">Gerenciar coletas</a>
+    <a class="btn btn-sec" href="/api/v1/health">Status da API</a>
+  </div>
+</div>
+{{end}}

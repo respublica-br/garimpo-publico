@@ -52,8 +52,11 @@ func New(store db.Store, ollamaClient *ollama.Client, clf *classificador.Classif
 		http.Redirect(w, r, "/ui", http.StatusFound)
 	})
 
-	// Operational Web UI + Embedded Data Explorer
-	r.Get("/ui", s.uiDashboard)
+	// Web UI: data-first portal + operational console
+	r.Get("/ui", s.uiOverview)
+	r.Get("/ui/busca", s.uiBusca)
+	r.Get("/ui/sobre", s.uiSobre)
+	r.Get("/ui/operacao", s.uiDashboard)
 	r.Get("/ui/pessoas", s.uiPessoas)
 	r.Get("/ui/pessoas/{casa}/{id}", s.uiPessoaDetalhe)
 	r.Get("/ui/empresas", s.uiEmpresas)
@@ -354,14 +357,20 @@ func (s *Server) uiPessoas(w http.ResponseWriter, r *http.Request) {
 	casa := r.URL.Query().Get("casa")
 	uf := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("uf")))
 	sortBy := r.URL.Query().Get("sort")
-	items, _ := s.store.ListParlamentaresSummary(r.Context(), q, casa, uf, sortBy, 90, 0)
+	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+	if offset < 0 {
+		offset = 0
+	}
+	items, _ := s.store.ListParlamentaresSummary(r.Context(), q, casa, uf, sortBy, 90, offset)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_ = s.renderer.RenderPessoas(w, web.PessoasData{
-		Query: q,
-		Casa:  casa,
-		UF:    uf,
-		Sort:  sortBy,
-		Items: items,
+		Query:   q,
+		Casa:    casa,
+		UF:      uf,
+		Sort:    sortBy,
+		Offset:  offset,
+		HasMore: len(items) == 90,
+		Items:   items,
 	})
 }
 
@@ -379,20 +388,51 @@ func (s *Server) uiPessoaDetalhe(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) uiEmpresas(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
 	aba := r.URL.Query().Get("aba")
 	if aba != "sancoes" {
 		aba = "empresas"
 	}
 	q := r.URL.Query().Get("q")
-	var results []db.SearchResultItem
-	if strings.TrimSpace(q) != "" {
-		results, _ = s.store.SearchDados(r.Context(), aba, q, 50)
+	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+	if offset < 0 {
+		offset = 0
 	}
+
+	var results []db.SearchResultItem
+	var empresas []db.EmpresaResumo
+	var sancoes []db.SancaoItem
+	var stats db.DBStats
+	pageSize := 50
+
+	if strings.TrimSpace(q) != "" {
+		parallel(
+			func() { results, _ = s.store.SearchDados(ctx, aba, q, 50) },
+			func() { stats, _ = s.store.Stats(ctx) },
+		)
+	} else if aba == "sancoes" {
+		parallel(
+			func() { sancoes, _ = s.store.ListSancoes(ctx, "", "", pageSize, offset) },
+			func() { stats, _ = s.store.Stats(ctx) },
+		)
+	} else {
+		pageSize = 30
+		parallel(
+			func() { empresas, _ = s.store.ListEmpresas(ctx, "", pageSize, offset) },
+			func() { stats, _ = s.store.Stats(ctx) },
+		)
+	}
+
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_ = s.renderer.RenderEmpresas(w, web.EmpresasData{
-		Aba:     aba,
-		Query:   q,
-		Results: results,
+		Aba:      aba,
+		Query:    q,
+		Offset:   offset,
+		HasMore:  len(empresas) == pageSize || len(sancoes) == pageSize,
+		Stats:    stats,
+		Results:  results,
+		Empresas: empresas,
+		Sancoes:  sancoes,
 	})
 }
 
@@ -408,14 +448,27 @@ func (s *Server) uiEmpresaDetalhe(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) uiLicitacoes(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
 	q := r.URL.Query().Get("q")
 	uf := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("uf")))
-	items, _ := s.store.ListContratacoesPNCP(r.Context(), q, uf, 50, 0)
+	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+	if offset < 0 {
+		offset = 0
+	}
+	var items []db.ContratacaoPNCPItem
+	var resumo db.LicitacoesResumo
+	parallel(
+		func() { items, _ = s.store.ListContratacoesPNCP(ctx, q, uf, 50, offset) },
+		func() { resumo, _ = s.store.LicitacoesResumo(ctx) },
+	)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_ = s.renderer.RenderLicitacoes(w, web.LicitacoesData{
-		Query: q,
-		UF:    uf,
-		Items: items,
+		Query:   q,
+		UF:      uf,
+		Offset:  offset,
+		HasMore: len(items) == 50,
+		Resumo:  resumo,
+		Items:   items,
 	})
 }
 
@@ -428,6 +481,101 @@ func (s *Server) uiLicitacaoDetalhe(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_ = s.renderer.RenderLicitacaoDetalhe(w, web.LicitacaoDetalheData{Profile: prof})
+}
+
+// uiOverview renders the data-first home page: live indicators, curated
+// rankings and recent records, all visible before any search.
+func (s *Server) uiOverview(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	var stats db.DBStats
+	var topParl []db.ParlamentarSummary
+	var licitacoes []db.ContratacaoPNCPItem
+	var resumo db.LicitacoesResumo
+	var sancoes []db.SancaoItem
+	var empresas []db.EmpresaResumo
+	var ufs []db.UFGasto
+	var ollHealth ollama.HealthStatus
+
+	parallel(
+		func() { stats, _ = s.store.Stats(ctx) },
+		func() { topParl, _ = s.store.ListParlamentaresSummary(ctx, "", "", "", "gasto", 8, 0) },
+		func() { licitacoes, _ = s.store.ListContratacoesPNCP(ctx, "", "", 6, 0) },
+		func() { resumo, _ = s.store.LicitacoesResumo(ctx) },
+		func() { sancoes, _ = s.store.ListSancoes(ctx, "", "", 6, 0) },
+		func() { empresas, _ = s.store.ListEmpresas(ctx, "", 6, 0) },
+		func() { ufs, _ = s.store.GastosPorUF(ctx, 10) },
+		func() { ollHealth = s.ollama.Health(ctx) },
+	)
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_ = s.renderer.RenderOverview(w, web.OverviewData{
+		Stats:             stats,
+		TopParlamentares:  topParl,
+		UltimasLicitacoes: licitacoes,
+		Licitacoes:        resumo,
+		Sancoes:           sancoes,
+		Empresas:          empresas,
+		UFs:               ufs,
+		Ollama:            ollHealth,
+	})
+}
+
+// buscaCategorias lists the sources the global search covers, in display order.
+var buscaCategorias = []struct{ Categoria, Rotulo string }{
+	{"parlamentares", "Parlamentares"},
+	{"empresas", "Empresas"},
+	{"sancoes", "Sanções"},
+	{"pncp", "Licitações (PNCP)"},
+	{"catalogo", "Catálogo de compras"},
+	{"municipios", "Municípios"},
+	{"candidaturas", "Candidaturas (TSE)"},
+}
+
+// uiBusca runs the global search across every source and groups the results.
+func (s *Server) uiBusca(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+
+	var stats db.DBStats
+	results := make([][]db.SearchResultItem, len(buscaCategorias))
+
+	fns := []func(){func() { stats, _ = s.store.Stats(ctx) }}
+	for i, cat := range buscaCategorias {
+		i, cat := i, cat
+		fns = append(fns, func() {
+			items, _ := s.store.SearchDados(ctx, cat.Categoria, q, 8)
+			results[i] = items
+		})
+	}
+	parallel(fns...)
+
+	total := int64(0)
+	naoVazios := make([]web.BuscaGrupo, 0, len(buscaCategorias))
+	for i, cat := range buscaCategorias {
+		total += int64(len(results[i]))
+		if len(results[i]) == 0 {
+			continue
+		}
+		naoVazios = append(naoVazios, web.BuscaGrupo{Categoria: cat.Categoria, Rotulo: cat.Rotulo, Items: results[i]})
+	}
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_ = s.renderer.RenderBusca(w, web.BuscaData{
+		Query:  q,
+		Stats:  stats,
+		Grupos: naoVazios,
+		Total:  total,
+	})
+}
+
+// uiSobre explains provenance, method and the available ingestion sources.
+func (s *Server) uiSobre(w http.ResponseWriter, r *http.Request) {
+	stats, _ := s.store.Stats(r.Context())
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_ = s.renderer.RenderSobre(w, web.SobreData{
+		Stats:   stats,
+		Sources: ingest.SupportedSources(),
+	})
 }
 
 func (s *Server) uiDashboard(w http.ResponseWriter, r *http.Request) {
