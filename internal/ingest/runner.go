@@ -33,6 +33,45 @@ import (
 
 const defaultRFBWebDAVBaseURL = "https://arquivos.receitafederal.gov.br/public.php/dav/files/YggdBLfdninEJX9"
 
+// mapConcurrent aplica fn a cada item com no maximo `workers` downloads
+// simultaneos, preservando a ordem de entrada na saida (resultados[i]
+// corresponde a items[i]). Erros sao devolvidos por indice em errs[i],
+// sem interromper os demais itens — quem chama decide a semantica
+// (ex.: tolerar falha de uma modalidade, mas nao de todas).
+// O limite de concorrencia e a cortesia com as APIs: nunca abrir
+// rajadas ilimitadas contra um endpoint governamental.
+func mapConcurrent[T, R any](ctx context.Context, items []T, workers int, fn func(context.Context, T) (R, error)) ([]R, []error) {
+	results := make([]R, len(items))
+	errs := make([]error, len(items))
+	if len(items) == 0 {
+		return results, errs
+	}
+	if workers <= 0 {
+		workers = 4
+	}
+	if workers > len(items) {
+		workers = len(items)
+	}
+	sem := make(chan struct{}, workers)
+	var wg sync.WaitGroup
+	for i, item := range items {
+		wg.Add(1)
+		go func(i int, item T) {
+			defer wg.Done()
+			select {
+			case sem <- struct{}{}:
+			case <-ctx.Done():
+				errs[i] = ctx.Err()
+				return
+			}
+			defer func() { <-sem }()
+			results[i], errs[i] = fn(ctx, item)
+		}(i, item)
+	}
+	wg.Wait()
+	return results, errs
+}
+
 // SourceInfo describes an available ingestion connector.
 type SourceInfo struct {
 	Name        string `json:"name"`
@@ -373,10 +412,27 @@ func (r *Runner) Run(ctx context.Context, fonte string) error {
 }
 
 func (r *Runner) runIBGE(ctx context.Context, coletaID int64) (db.ColetaFinish, error) {
-	ufsRes, err := r.ibgeClient.UFs(ctx)
-	if err != nil {
-		return db.ColetaFinish{}, err
+	// UFs e Municipios sao downloads independentes: em paralelo.
+	type ibgeFetch[T any] struct {
+		res T
+		err error
 	}
+	ufsCh := make(chan ibgeFetch[*ibge.UFsResult], 1)
+	munCh := make(chan ibgeFetch[*ibge.MunicipiosResult], 1)
+	go func() {
+		res, err := r.ibgeClient.UFs(ctx)
+		ufsCh <- ibgeFetch[*ibge.UFsResult]{res, err}
+	}()
+	go func() {
+		res, err := r.ibgeClient.Municipios(ctx)
+		munCh <- ibgeFetch[*ibge.MunicipiosResult]{res, err}
+	}()
+	ufsGot := <-ufsCh
+	munGot := <-munCh
+	if ufsGot.err != nil {
+		return db.ColetaFinish{}, ufsGot.err
+	}
+	ufsRes := ufsGot.res
 	ufItems := make([]db.UFItem, 0, len(ufsRes.UFs))
 	for _, u := range ufsRes.UFs {
 		ufItems = append(ufItems, db.UFItem{
@@ -392,10 +448,10 @@ func (r *Runner) runIBGE(ctx context.Context, coletaID int64) (db.ColetaFinish, 
 		return db.ColetaFinish{}, err
 	}
 
-	munRes, err := r.ibgeClient.Municipios(ctx)
-	if err != nil {
-		return db.ColetaFinish{}, err
+	if munGot.err != nil {
+		return db.ColetaFinish{}, munGot.err
 	}
+	munRes := munGot.res
 	munItems := make([]db.MunicipioItem, 0, len(munRes.Municipios))
 	for _, m := range munRes.Municipios {
 		sigla := ""
@@ -800,9 +856,14 @@ func (r *Runner) runPNCPWindow(ctx context.Context, coletaID int64, start, end t
 	var reqs int64
 	var lastErr error
 
-	for _, mod := range modalidades {
-		reqs++
-		r.setProgress("pncp", fmt.Sprintf("PNCP %s..%s (modalidade %d)", start.Format("2006-01-02"), end.Format("2006-01-02"), mod), reqs, totalRead)
+	// Fase 1 (paralela, max. 4 downloads simultaneos): baixa todas as
+	// modalidades. As modalidades sao consultas independentes entre si.
+	r.setProgress("pncp", fmt.Sprintf("PNCP %s..%s baixando %d modalidades em paralelo", start.Format("2006-01-02"), end.Format("2006-01-02"), len(modalidades)), 0, 0)
+	type modFetch struct {
+		res *pncp.ContratacoesResult
+		err error
+	}
+	fetched, _ := mapConcurrent(ctx, modalidades, 4, func(ctx context.Context, mod int) (modFetch, error) {
 		res, err := r.pncpClient.ContratacoesPorPublicacao(ctx, pncp.ContratacoesParams{
 			DataInicial:                 start.Format("20060102"),
 			DataFinal:                   end.Format("20060102"),
@@ -810,10 +871,19 @@ func (r *Runner) runPNCPWindow(ctx context.Context, coletaID int64, start, end t
 			TamanhoPagina:               500,
 			MaxPages:                    maxPages,
 		})
-		if err != nil {
-			lastErr = err
+		return modFetch{res: res, err: err}, nil
+	})
+	reqs = int64(len(modalidades))
+
+	// Fase 2 (sequencial, ordem deterministica das modalidades): grava as
+	// contratacoes e acumula as homologadas aceitas para a fase de itens.
+	var accepted []pncp.Contratacao
+	for _, f := range fetched {
+		if f.err != nil {
+			lastErr = f.err
 			continue
 		}
+		res := f.res
 		successes++
 		if firstURL == "" && len(res.Manifests) > 0 {
 			firstURL = res.Manifests[0].URL
@@ -822,13 +892,13 @@ func (r *Runner) runPNCPWindow(ctx context.Context, coletaID int64, start, end t
 		}
 
 		var contratacoesRows []db.ContratacaoPNCPItem
-		var accepted []pncp.Contratacao
+		var acceptedMod []pncp.Contratacao
 		for _, c := range res.Contratacoes {
 			totalRead++
 			if c.ValorTotalHomologado == nil || *c.ValorTotalHomologado <= 0 {
 				continue
 			}
-			accepted = append(accepted, c)
+			acceptedMod = append(acceptedMod, c)
 
 			var estCents int64
 			if c.ValorTotalEstimado != nil {
@@ -867,45 +937,58 @@ func (r *Runner) runPNCPWindow(ctx context.Context, coletaID int64, start, end t
 			}
 			totalWritten += w
 		}
+		accepted = append(accepted, acceptedMod...)
+	}
 
-		for _, c := range accepted {
-			ref, refErr := c.Ref()
-			if refErr != nil {
-				continue
+	// Fase 3 (paralela, max. 8 downloads simultaneos): baixa os itens de
+	// cada contratacao aceita. Antes isso era um loop sequencial de uma
+	// requisicao por contratacao (o N+1 desta fonte). A gravacao continua
+	// sequencial, na ordem das contratacoes.
+	r.setProgress("pncp", fmt.Sprintf("PNCP baixando itens de %d contratacoes em paralelo", len(accepted)), reqs, totalRead)
+	itensPorContratacao, _ := mapConcurrent(ctx, accepted, 8, func(ctx context.Context, c pncp.Contratacao) ([]db.ItemPNCPInput, error) {
+		ref, refErr := c.Ref()
+		if refErr != nil {
+			return nil, nil
+		}
+		itRes, itErr := r.pncpClient.Itens(ctx, ref, pncp.ItensParams{TamanhoPagina: 500})
+		if itErr != nil || len(itRes.Itens) == 0 {
+			return nil, nil
+		}
+		itemRows := make([]db.ItemPNCPInput, 0, len(itRes.Itens))
+		for _, it := range itRes.Itens {
+			var qty float64
+			if it.Quantidade != nil {
+				qty = *it.Quantidade
 			}
-			itRes, itErr := r.pncpClient.Itens(ctx, ref, pncp.ItensParams{TamanhoPagina: 500})
-			if itErr != nil || len(itRes.Itens) == 0 {
-				continue
+			var unitCents, totCents int64
+			if it.ValorUnitarioEstimado != nil {
+				unitCents = int64(math.Round(*it.ValorUnitarioEstimado * 100))
 			}
-			itemRows := make([]db.ItemPNCPInput, 0, len(itRes.Itens))
-			for _, it := range itRes.Itens {
-				var qty float64
-				if it.Quantidade != nil {
-					qty = *it.Quantidade
-				}
-				var unitCents, totCents int64
-				if it.ValorUnitarioEstimado != nil {
-					unitCents = int64(math.Round(*it.ValorUnitarioEstimado * 100))
-				}
-				if it.ValorTotal != nil {
-					totCents = int64(math.Round(*it.ValorTotal * 100))
-				}
-				itemRows = append(itemRows, db.ItemPNCPInput{
-					NumeroControlePNCP:    c.NumeroControlePNCP,
-					NumeroItem:            it.NumeroItem,
-					Descricao:             it.Descricao,
-					Unidade:               it.UnidadeMedida,
-					Quantidade:            qty,
-					ValorUnitarioCentavos: unitCents,
-					ValorTotalCentavos:    totCents,
-					CodigoCatalogo:        it.CatalogoCodigo,
-					TipoCatalogo:          it.MaterialOuServico,
-					ColetaID:              coletaID,
-				})
+			if it.ValorTotal != nil {
+				totCents = int64(math.Round(*it.ValorTotal * 100))
 			}
-			if w, err := r.store.UpsertItensPNCP(ctx, itemRows); err == nil {
-				totalWritten += w
-			}
+			itemRows = append(itemRows, db.ItemPNCPInput{
+				NumeroControlePNCP:    c.NumeroControlePNCP,
+				NumeroItem:            it.NumeroItem,
+				Descricao:             it.Descricao,
+				Unidade:               it.UnidadeMedida,
+				Quantidade:            qty,
+				ValorUnitarioCentavos: unitCents,
+				ValorTotalCentavos:    totCents,
+				CodigoCatalogo:        it.CatalogoCodigo,
+				TipoCatalogo:          it.MaterialOuServico,
+				ColetaID:              coletaID,
+			})
+		}
+		return itemRows, nil
+	})
+	reqs += int64(len(accepted))
+	for _, itemRows := range itensPorContratacao {
+		if len(itemRows) == 0 {
+			continue
+		}
+		if w, err := r.store.UpsertItensPNCP(ctx, itemRows); err == nil {
+			totalWritten += w
 		}
 	}
 
@@ -930,18 +1013,49 @@ func (r *Runner) runTudoBase(ctx context.Context) (db.ColetaFinish, error) {
 		"querido-diario", "transferegov", "saude-cnes", "ciencia-salic",
 		"reguladoras-ckan", "transparencia-estadual", "precos-anp", "receita-cnpj",
 	}
+	// As etapas sao fontes independentes (APIs e tabelas distintas na
+	// maioria): executar ate 4 ao mesmo tempo em vez de uma por vez.
+	// O limite contem a pressao conjunta sobre as APIs e sobre o banco.
+	const workers = 4
+	r.setProgress("tudo-base", fmt.Sprintf("Executando %d etapas com ate %d em paralelo", len(steps), workers), 0, 0)
+	type stepResult struct {
+		step string
+		err  error
+	}
+	jobs := make(chan string)
+	results := make(chan stepResult, len(steps))
+	var wg sync.WaitGroup
+	for w := 0; w < workers; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for step := range jobs {
+				results <- stepResult{step: step, err: r.Run(ctx, step)}
+			}
+		}()
+	}
+	go func() {
+		for _, step := range steps {
+			if ctx.Err() != nil {
+				break
+			}
+			jobs <- step
+		}
+		close(jobs)
+	}()
+	go func() {
+		wg.Wait()
+		close(results)
+	}()
 	var errs []string
 	var okCount int64
-	for i, step := range steps {
-		if ctx.Err() != nil {
-			break
-		}
-		r.setProgress("tudo-base", fmt.Sprintf("Etapa %d/%d: executando %s", i+1, len(steps), step), int64(i+1), okCount)
-		if err := r.Run(ctx, step); err != nil {
-			errs = append(errs, fmt.Sprintf("%s: %v", step, err))
+	for res := range results {
+		if res.err != nil {
+			errs = append(errs, fmt.Sprintf("%s: %v", res.step, res.err))
 		} else {
 			okCount++
 		}
+		r.setProgress("tudo-base", fmt.Sprintf("Etapas concluidas: %d/%d (ultima: %s)", okCount+int64(len(errs)), len(steps), res.step), okCount+int64(len(errs)), okCount)
 	}
 	status := "success"
 	if len(errs) > 0 && okCount > 0 {
