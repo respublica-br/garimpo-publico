@@ -1,0 +1,97 @@
+{{define "content"}}
+<div class="breadcrumb"><a href="/ui/empresas">Empresas &amp; Sancoes</a> / {{.Profile.Documento}}</div>
+
+<div class="card">
+  <div class="row" style="justify-content:space-between;">
+    <div>
+      <h1 style="margin:0;">
+        {{if .Profile.Empresa}}{{.Profile.Empresa.RazaoSocial}}{{else}}Documento {{.Profile.Documento}}{{end}}
+      </h1>
+      <div class="kpi-sub" style="margin-top:4px;">
+        CNPJ Raiz: <span class="mono">{{.Profile.CNPJRaiz}}</span>
+        {{if .Profile.Empresa}}
+          | Porte: {{.Profile.Empresa.Porte}} | Capital Social: <strong>{{formatBRL .Profile.Empresa.CapitalSocialCentavos}}</strong>
+        {{else}}
+          | Cadastro RFB ainda nao ingerido para esta raiz
+        {{end}}
+      </div>
+    </div>
+    <div style="text-align:right;">
+      <div class="kpi-label">Recebimentos Parlamentares na Base</div>
+      <div class="kpi-val">{{formatBRL .Profile.TotalRecebidoCentavos}}</div>
+      <div class="kpi-sub">Sancoes encontradas: {{len .Profile.Sancoes}}</div>
+    </div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h2>Sancoes Registradas ({{len .Profile.Sancoes}})</h2>
+    {{if .Profile.Sancoes}}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Cadastro</th><th>Tipo</th><th>Orgao</th><th>Vigencia</th></tr></thead>
+        <tbody>
+          {{range .Profile.Sancoes}}
+          <tr>
+            <td><span class="badge b-warn">{{.Cadastro}}</span></td>
+            <td>{{.TipoSancao}}</td>
+            <td>{{.OrgaoSancionador}}</td>
+            <td class="mono muted">{{.DataInicio}} — {{.DataFim}}</td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{else}}
+    <p class="muted" style="margin:0;">Nenhuma sancao registrada para este documento na base local.</p>
+    {{end}}
+  </div>
+
+  <div class="card">
+    <h2>Quadro Societario — QSA ({{len .Profile.Socios}})</h2>
+    {{if .Profile.Socios}}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Socio</th><th>Documento (RFB)</th><th>Qualificacao</th><th>Entrada</th></tr></thead>
+        <tbody>
+          {{range .Profile.Socios}}
+          <tr>
+            <td>{{.Nome}}</td>
+            <td class="mono muted">{{.DocumentoMascarado}}</td>
+            <td>{{.Qualificacao}}</td>
+            <td class="mono muted">{{.DataEntrada}}</td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{else}}
+    <p class="muted" style="margin:0;">Sem dados de QSA carregados para esta raiz.</p>
+    {{end}}
+  </div>
+</div>
+
+<div class="card">
+  <h2>Recebimentos de Despesas Parlamentares — ultimos {{len .Profile.RecebimentosParl}}</h2>
+  {{if .Profile.RecebimentosParl}}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Competencia</th><th>Parlamentar</th><th>Categoria</th><th class="num">Valor</th></tr></thead>
+      <tbody>
+        {{range .Profile.RecebimentosParl}}
+        <tr>
+          <td class="mono">{{.Ano}}-{{printf "%02d" .Mes}}</td>
+          <td><a href="/ui/pessoas/{{.Casa}}/{{.IDCasa}}" style="color:var(--accent); font-weight:500;">{{.Casa}}:{{.IDCasa}}</a></td>
+          <td>{{.Categoria}}</td>
+          <td class="num"><strong>{{formatBRL .ValorCentavos}}</strong></td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <p class="muted" style="margin:0;">Nenhum recebimento de cota parlamentar encontrado para este documento.</p>
+  {{end}}
+</div>
+{{end}}

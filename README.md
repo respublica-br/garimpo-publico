@@ -1,43 +1,57 @@
 # garimpo-publico
 
-Plataforma local em Go (backend + banco, sem interface própria e sem uso de negócio) que consome os pacotes de fonte da org, guarda bruto imutável, limpa, deduplica entidades, cruza dados e expõe API REST e MCP.
+Plataforma local em Go que consome os pacotes de fonte da organização `respublica-br`, armazena dados públicos no PostgreSQL (`PostGIS` + `pgvector` + `pg_trgm` + `unaccent`), executa enriquecimento com IA local via **Ollama**, expõe API REST e oferece um **painel web operacional simples** em `/ui`.
 
-## Estado atual
+## O que já está implementado (Fase 0 + Painel Operacional + IA Local)
 
-**Planejado — sem código ainda.** Este repositório contém apenas a estrutura inicial, licença e documentação de referência.
+- **Banco único vitaminado (`PostgreSQL 17` + `PostGIS` + `pgvector` + `pg_trgm` + `unaccent`):**
+  - Migrações SQL embutidas via `goose` (`internal/db/migrations/00001_init.sql`).
+  - Tabelas para `coletas` (com duração, registros lidos/gravados, SHA-256, ETag, licença), `ia_execucoes` (tokens, latência, `tok/s`, taxa de JSON válido), `ufs`, `municipios`, `empresas`, `estabelecimentos`, `socios`, `pessoas`, `pessoa_vinculos`, `revisao_matches`, `catalogo_compras` (CATMAT/CATSER), `contratacoes_pncp`, `itens_pncp`, `sancoes` e `acervo_legal`.
+- **IA local via Ollama (`internal/ollama`):**
+  - Geração estruturada (`format: json`) e embeddings (`bge-m3`), gravando automaticamente tokens, latência e `tok/s` em `ia_execucoes`.
+- **Entity Resolution em cascata (`internal/er`):**
+  - Chave forte (CPF validado via `identificadores`) -> veto por fonte primária -> score determinístico -> Ollama apenas na zona cinza -> fila humana em `revisao_matches`.
+- **Classificador CATMAT/CATSER estilo Licitei (`internal/classificador`):**
+  - Cascata léxica (`pg_trgm` + `unaccent`) -> reranking via Ollama apenas nos casos ambíguos, travado aos códigos oficiais recuperados (nunca inventa código).
+- **Ingestores integrados (`internal/ingest`):**
+  - `ibge`, `cgu-sancoes` (CEIS/CNEP em streaming sem chave), `catmat`, `catser`, `pncp` e `receita-cnpj`.
+- **Visualizador e Painel Web Local (`/ui`, `internal/web` + `internal/server`):**
+  - Interface server-side embutida no próprio binário Go (absorvendo o antigo repositório `visualizador`, zero dependências JS externas):
+    - `/ui`: Painel operacional com KPIs, gráficos SVG de tokens/dia e volume do banco.
+    - `/ui/pessoas` e `/ui/pessoas/{casa}/{id}`: Catálogo de parlamentares com foto/iniciais, filtros, dossiê completo com evolução anual de gastos (SVG), top fornecedores clicáveis, despesas por categoria, candidaturas TSE e extrato.
+    - `/ui/empresas` e `/ui/empresas/{doc}`: Dossiê cruzado por CNPJ/raiz (RFB, QSA preservando CPF mascarado, sanções CEIS/CNEP/TCU e recebimentos parlamentares).
+    - `/ui/licitacoes` e `/ui/licitacoes/{controle}`: Licitações homologadas do PNCP com todos os itens separados e classificação CATMAT/CATSER.
+    - `/ui/coletas`: 3 pipelines rápidos, conectores individuais, progresso ao vivo e reset seguro do banco.
+    - `/ui/revisao`: Fila humana de Entity Resolution.
 
-- **Fase prevista:** Esqueleto na Fase 0 (junto com `ibge` e `receita-cnpj`)
-- **Stack:** Go (`github.com/respublica-br/garimpo-publico`)
+## Aproveitamento do ecossistema `Licitei`
 
-## O que vai fazer
+- `Licitei/catmat-catser-benchmark` (CC BY 4.0) como régua de avaliação do classificador em cascata.
+- `Licitei/leis` (MIT) e `Licitei/precedentes` como referência para ingestão no `acervo_legal`.
+- `Licitei/dados-publicos-mcp` (MIT) como referência de mapeamento de endpoints e validação local (sem dependência de runtime Bun/TypeScript).
 
-- Orquestrar ingestão dos pacotes de fonte com **River** (fila transacional no Postgres).
-- Guardar bruto imutável + manifesto de coleta (URL, `fetchedAt`, `sha256`, `ETag`, licença, frequência).
-- Tratar staging, tipos certos (dinheiro em centavos inteiros), sentinelas, dedup de publicação e quarentena.
-- Executar entity resolution em cascata: chave forte → blocking + scoring determinístico → Ollama só no ambíguo → fila de revisão manual.
-- Servir busca (Postgres FTS + `pg_trgm` + `unaccent`), API REST (**chi**) e MCP enxuto (`modelcontextprotocol/go-sdk`).
-- Gerir schema e migrações (**pgx + sqlc + goose** embutido), CLI (**cobra**) e Docker Compose (app + `postgis/postgis` + `ollama`).
-- Exportar recortes estáticos, Parquet e acervo limpo para datasets das frentes.
-- Servir classificação CATMAT/CATSER e acervo legal ancorado (com proveniência anexada por código).
+## Como rodar
 
-## O que explicitamente não faz
+### Opção 1: Docker Compose (Postgres + PostGIS + pgvector + Ollama + Garimpo)
 
-- Interface gráfica própria (o `visualizador` é repositório separado).
-- Parsers de fonte (vêm dos pacotes de fonte da org).
-- Detecção de anomalia, regras R1–R14, alerta ou veredito de fraude (ficam em `anomalias` / `ker-ia`).
-- Geração de documento de licitação, fluxo Lei 14.133 ou assinatura (ficam no `ker-ia`).
-- Unir pessoa física por nome ou apresentar match probabilístico como identidade certa.
+```bash
+cp .env.example .env
+docker compose up -d --build
+# Baixar modelos locais no Ollama (primeira vez):
+docker compose exec ollama ollama pull qwen2.5:7b
+docker compose exec ollama ollama pull bge-m3
+```
 
-## Relação com o Garimpo Público e o Ker.IA
+Acesse o painel em `http://localhost:8080/ui`.
 
-Núcleo de dados da organização `respublica-br`. Consome `coleta`, `identificadores`, `ckan` e os pacotes de fonte; é consumido por `ker-ia`, `visualizador`, `anomalias` e agentes via MCP.
+### Opção 2: Local (Go + Postgres + Ollama da máquina)
 
-## Documentação
-
-- [docs/README.md](docs/README.md)
-- [docs/garimpo-publico-arquitetura.md](docs/garimpo-publico-arquitetura.md)
-- [docs/garimpo-publico-organizacao.md](docs/garimpo-publico-organizacao.md)
-- [docs/garimpo-publico-transparencias-e-existentes-2026-12-11.md](docs/garimpo-publico-transparencias-e-existentes-2026-12-11.md)
+```bash
+cp .env.example .env
+go run ./cmd/garimpo migrate
+go run ./cmd/garimpo ingest ibge
+go run ./cmd/garimpo serve
+```
 
 ## Licença
 

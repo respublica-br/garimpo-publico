@@ -1,0 +1,52 @@
+services:
+  db:
+    build:
+      context: .
+      dockerfile: Dockerfile.db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-garimpo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-garimpo}
+      POSTGRES_DB: ${POSTGRES_DB:-garimpo}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-garimpo} -d ${POSTGRES_DB:-garimpo}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  ollama:
+    image: ollama/ollama:0.6.5
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+
+  garimpo:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-garimpo}:${POSTGRES_PASSWORD:-garimpo}@db:5432/${POSTGRES_DB:-garimpo}?sslmode=disable
+      GARIMPO_ADDR: ${GARIMPO_ADDR:-:8080}
+      GARIMPO_CACHE_DIR: /data/cache
+      OLLAMA_HOST: http://ollama:11434
+      OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-qwen2.5:7b}
+      OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-bge-m3}
+      CGU_API_KEY: ${CGU_API_KEY:-}
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - bruto_cache:/data/cache
+      - exportacao:/data/exportacao
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  ollama_models:
+  bruto_cache:
+  exportacao:

@@ -1,0 +1,48 @@
+{{define "content"}}
+<div class="page-head">
+  <h1>Empresas e Sancoes</h1>
+  <div class="kpi-sub">Consulte qualquer CNPJ (14 ou raiz 8), razao social ou registro em CEIS/CNEP/TCU</div>
+</div>
+
+<div class="card">
+  <form class="row" method="get" action="/ui/empresas">
+    <select name="aba">
+      <option value="empresas" {{if ne .Aba "sancoes"}}selected{{end}}>Empresas (RFB)</option>
+      <option value="sancoes" {{if eq .Aba "sancoes"}}selected{{end}}>Sancoes (CEIS/CNEP/TCU)</option>
+    </select>
+    <input type="text" name="q" value="{{.Query}}" placeholder="Digite CNPJ, nome da empresa ou sancionado..." style="min-width:280px; flex:1;">
+    <button class="btn" type="submit">Consultar</button>
+  </form>
+</div>
+
+{{if .Query}}
+<div class="card">
+  <h2>Resultados ({{len .Results}})</h2>
+  {{if .Results}}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Chave / Documento</th><th>Nome / Razao Social</th><th>Informacao</th><th>Detalhe</th></tr></thead>
+      <tbody>
+        {{range .Results}}
+        <tr>
+          <td class="mono">
+            <a href="/ui/empresas/{{digitsOnly .Chave}}" style="color:var(--accent); font-weight:600;">{{.Chave}}</a>
+          </td>
+          <td>{{.Titulo}}</td>
+          <td>{{.Subtitulo}}</td>
+          <td class="muted">{{.Detalhe}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <p class="muted" style="margin:0;">Nenhum registro encontrado para "{{.Query}}".</p>
+  {{end}}
+</div>
+{{else}}
+<div class="card">
+  <p class="muted" style="margin:0;">Digite um CNPJ ou nome acima, ou clique em qualquer fornecedor dentro do perfil de um parlamentar em <a href="/ui/pessoas">Pessoas</a> para abrir o dossie cruzado da empresa.</p>
+</div>
+{{end}}
+{{end}}

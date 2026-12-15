@@ -1,0 +1,42 @@
+{{define "content"}}
+<div class="page-head">
+  <h1>Licitacoes Homologadas (PNCP)</h1>
+  <div class="row">
+    <a class="btn btn-sec btn-sm" href="/ui/dados?categoria=catalogo">Ver Catalogo CATMAT/CATSER</a>
+    <a class="btn btn-sm" href="/ui/classificador">Testar Classificador IA</a>
+  </div>
+</div>
+
+<div class="card">
+  <form class="row" method="get" action="/ui/licitacoes">
+    <input type="text" name="q" value="{{.Query}}" placeholder="Buscar por objeto, orgao ou CNPJ..." style="min-width:280px; flex:1;">
+    <input type="text" name="uf" value="{{.UF}}" placeholder="UF" style="width:85px; text-transform:uppercase;">
+    <button class="btn" type="submit">Filtrar</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Contratacoes Homologadas ({{len .Items}})</h2>
+  {{if .Items}}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Controle PNCP</th><th>Orgao / UF</th><th>Modalidade</th><th>Objeto</th><th class="num">Estimado</th><th class="num">Homologado</th></tr></thead>
+      <tbody>
+        {{range .Items}}
+        <tr>
+          <td class="mono"><a href="/ui/licitacoes/{{.NumeroControlePNCP}}" style="color:var(--accent); font-weight:600;">{{.NumeroControlePNCP}}</a></td>
+          <td><div>{{.NomeOrgao}}</div><div class="kpi-sub">{{.UF}} — {{.CNPJOrgao}}</div></td>
+          <td>{{.Modalidade}}</td>
+          <td style="max-width:340px;">{{.Objeto}}</td>
+          <td class="num muted">{{formatBRL .ValorEstimadoCentavos}}</td>
+          <td class="num"><strong>{{formatBRL .ValorHomologadoCentavos}}</strong></td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <p class="muted" style="margin:0;">Nenhuma licitacao homologada ingerida ainda. Acesse <a href="/ui/coletas">Coletas</a> e inicie <strong>3. Baixar &amp; Classificar PNCP</strong>.</p>
+  {{end}}
+</div>
+{{end}}

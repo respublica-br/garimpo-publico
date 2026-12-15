@@ -1,0 +1,47 @@
+{{define "content"}}
+<h1>Revisao de Matches (Entity Resolution)</h1>
+
+<div class="card">
+  <p class="muted" style="margin:0;">
+    Pares ambiguos sem CPF completo validado nunca sao unidos automaticamente. Aprove ou rejeite com base nas evidencias abaixo.
+  </p>
+</div>
+
+{{if .Matches}}
+  {{range .Matches}}
+  <div class="card">
+    <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+      <div>
+        <strong>Match #{{.ID}}</strong> ({{.EntidadeTipo}}) — Score: <strong>{{printf "%.2f" .Score}}</strong>
+      </div>
+      <span class="badge b-warn">{{.Status}}</span>
+    </div>
+    <div class="grid-2">
+      <div>
+        <div class="kpi-label">Origem A: <span class="mono">{{.OrigemA}}</span></div>
+        <pre>{{printf "%s" .DadosA}}</pre>
+      </div>
+      <div>
+        <div class="kpi-label">Origem B: <span class="mono">{{.OrigemB}}</span></div>
+        <pre>{{printf "%s" .DadosB}}</pre>
+      </div>
+    </div>
+    <div class="kpi-sub" style="margin-bottom:10px;">
+      Sinais: <span class="mono">{{printf "%s" .Sinais}}</span> | Sugestao IA: <span class="mono">{{printf "%s" .SugestaoIA}}</span>
+    </div>
+    <div class="row">
+      <form method="post" action="/ui/revisao/{{.ID}}/decisao">
+        <input type="hidden" name="status" value="approved">
+        <button class="btn" type="submit">Aprovar Uniao</button>
+      </form>
+      <form method="post" action="/ui/revisao/{{.ID}}/decisao">
+        <input type="hidden" name="status" value="rejected">
+        <button class="btn btn-err" type="submit">Rejeitar (Pessoas Distintas)</button>
+      </form>
+    </div>
+  </div>
+  {{end}}
+{{else}}
+  <div class="card"><p class="muted">Nenhum match pendente de revisao.</p></div>
+{{end}}
+{{end}}

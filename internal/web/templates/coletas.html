@@ -1,0 +1,190 @@
+{{define "content"}}
+<div class="page-head">
+  <h1>Coletas e Pipelines</h1>
+  <form method="post" action="/ui/admin/reset" onsubmit="return confirm('Tem certeza? Isso apaga todos os dados ingeridos, coletas e checkpoints (mantendo o schema).');">
+    <button class="btn btn-err btn-sm" type="submit">Limpar Banco (Reset)</button>
+  </form>
+</div>
+
+{{if .Message}}
+<div class="alert alert-ok">{{.Message}}</div>
+{{end}}
+
+<div id="live-box" class="alert alert-live" style="display:none;">
+  <div class="row" style="justify-content:space-between;">
+    <div class="row"><span class="dot-live"></span><strong>Em execucao agora (tempo real via SSE)</strong></div>
+    <span class="badge b-run" id="live-count">ativo</span>
+  </div>
+  <div id="live-list" style="margin-top:8px;"></div>
+  <pre id="live-logs" style="margin-top:8px; max-height:150px; overflow-y:auto; background:#0f172a; color:#e2e8f0; border-color:#1e293b; display:none;"></pre>
+</div>
+
+<div class="grid-3">
+  <div class="card" style="margin-bottom:0; border-top: 3px solid var(--accent);">
+    <div style="font-weight:700; margin-bottom:4px;">1. Baixar Todos os Dados</div>
+    <div class="kpi-sub" style="margin-bottom:12px;">
+      Executa em sequencia: IBGE, Sancoes CGU, CATMAT/CATSER, Camara, Senado, TSE e Receita CNPJ.
+    </div>
+    <form method="post" action="/ui/coletas/tudo-base">
+      <button class="btn" type="submit">Iniciar Base Completa</button>
+    </form>
+  </div>
+
+  <div class="card" style="margin-bottom:0; border-top: 3px solid var(--info);">
+    <div style="font-weight:700; margin-bottom:4px;">2. Enriquecer Pessoas e Atos (IA)</div>
+    <div class="kpi-sub" style="margin-bottom:12px;">
+      Cruza parlamentares (Camara/Senado) x TSE e classifica/resume atos oficiais via Ollama.
+    </div>
+    <form method="post" action="/ui/coletas/enriquecer-tudo">
+      <button class="btn btn-sec" type="submit">Enriquecer Dados</button>
+    </form>
+  </div>
+
+  <div class="card" style="margin-bottom:0; border-top: 3px solid var(--warn);">
+    <div style="font-weight:700; margin-bottom:4px;">3. Licitacoes &amp; Classificacao</div>
+    <div class="kpi-sub" style="margin-bottom:12px;">
+      Backfill PNCP (apenas homologadas + itens separados, com checkpoint mensal) e classificacao CATMAT/CATSER.
+    </div>
+    <form method="post" action="/ui/coletas/licitacoes-completo">
+      <button class="btn btn-warn" type="submit">Baixar &amp; Classificar PNCP</button>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Conectores Individuais</h2>
+  <div class="grid">
+    {{range .Sources}}
+    {{if and (ne .Name "tudo-base") (ne .Name "enriquecer-tudo") (ne .Name "licitacoes-completo")}}
+    <div style="border:1px solid var(--border); border-radius:8px; padding:12px; display:flex; flex-direction:column; justify-content:space-between; gap:10px;">
+      <div>
+        <div class="mono" style="font-weight:700;">{{.Name}}</div>
+        <div class="kpi-sub">{{.Description}}</div>
+      </div>
+      <form method="post" action="/ui/coletas/{{.Name}}">
+        <button class="btn btn-sec btn-sm" type="submit">Executar</button>
+      </form>
+    </div>
+    {{end}}
+    {{end}}
+  </div>
+</div>
+
+<div class="card">
+  <h2>Historico de Execucoes</h2>
+  {{if .Coletas}}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>ID</th><th>Fonte</th><th>Status</th><th class="num">Duracao</th><th class="num">Lidos</th><th class="num">Gravados</th><th>Detalhe / Origem</th></tr>
+      </thead>
+      <tbody>
+        {{range .Coletas}}
+        <tr>
+          <td class="muted">#{{.ID}}</td>
+          <td class="mono">{{.Fonte}}</td>
+          <td>
+            {{if eq .Status "success"}}<span class="badge b-ok">success</span>
+            {{else if eq .Status "running"}}<span class="badge b-run">running</span>
+            {{else if eq .Status "partial"}}<span class="badge b-warn">partial</span>
+            {{else}}<span class="badge b-err">{{.Status}}</span>{{end}}
+          </td>
+          <td class="num">{{formatDuration .DuracaoMs}}</td>
+          <td class="num">{{formatInt .RegistrosLidos}}</td>
+          <td class="num">{{formatInt .RegistrosGravados}}</td>
+          <td class="muted" style="max-width:420px; overflow-wrap:anywhere;">{{if .ResumoErro}}{{.ResumoErro}}{{else}}{{.URLOrigem}}{{end}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <p class="muted" style="margin:0;">Nenhuma coleta registrada ainda.</p>
+  {{end}}
+</div>
+
+<div class="card">
+  <h2>Progresso de Backfill (Checkpoints)</h2>
+  {{if .Checkpoints}}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Fonte</th><th>Janela</th><th>Status</th><th class="num">Lidos</th><th class="num">Gravados</th><th>Atualizado</th></tr>
+      </thead>
+      <tbody>
+        {{range .Checkpoints}}
+        <tr>
+          <td class="mono">{{.Fonte}}</td>
+          <td class="mono">{{.Janela}}</td>
+          <td>
+            {{if eq .Status "done"}}<span class="badge b-ok">done</span>
+            {{else}}<span class="badge b-err">{{.Status}}</span>{{end}}
+          </td>
+          <td class="num">{{formatInt .RegistrosLidos}}</td>
+          <td class="num">{{formatInt .RegistrosGravados}}</td>
+          <td class="muted">{{.AtualizadoEm.Format "2006-01-02 15:04"}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <p class="muted" style="margin:0;">Nenhum checkpoint gravado ainda.</p>
+  {{end}}
+</div>
+
+<script>
+(function () {
+  var box = document.getElementById('live-box');
+  var list = document.getElementById('live-list');
+  var logsEl = document.getElementById('live-logs');
+  var countEl = document.getElementById('live-count');
+  var hadActive = false;
+
+  function render(d) {
+    var ativas = d.ativas || [];
+    var prog = d.progresso || [];
+    var logs = d.logs || [];
+    if (ativas.length > 0 || prog.length > 0) {
+      hadActive = true;
+      box.style.display = 'block';
+      countEl.textContent = ativas.length + ' job(s)';
+      if (prog.length > 0) {
+        list.innerHTML = prog.map(function (p) {
+          var extra = '';
+          if (p.total_itens > 0) {
+            extra = ' | Progresso: <strong>' + p.processados + '/' + p.total_itens + '</strong>' +
+              ' | Media: <strong>' + Math.round(p.tempo_medio_ms) + ' ms/item</strong>' +
+              ' | <strong>ETA: ' + p.eta_humano + '</strong>';
+          }
+          return '<div><span class="mono"><strong>' + p.fonte + '</strong></span> — ' +
+            p.etapa + ' | Req: <strong>' + p.requisicoes + '</strong> | Lidos: <strong>' + p.registros_lidos + '</strong>' + extra + '</div>';
+        }).join('');
+      } else {
+        list.textContent = 'Executando: ' + ativas.join(', ');
+      }
+      if (logs.length > 0) {
+        logsEl.style.display = 'block';
+        logsEl.textContent = logs.join('\n');
+        logsEl.scrollTop = logsEl.scrollHeight;
+      }
+    } else if (hadActive) {
+      window.location.reload();
+    } else {
+      box.style.display = 'none';
+    }
+  }
+
+  if (window.EventSource) {
+    var es = new EventSource('/api/v1/coletas/stream');
+    es.onmessage = function (ev) {
+      try { render(JSON.parse(ev.data)); } catch (e) {}
+    };
+  } else {
+    setInterval(function () {
+      fetch('/api/v1/coletas').then(function (r) { return r.json(); }).then(render).catch(function () {});
+    }, 1500);
+  }
+})();
+</script>
+{{end}}

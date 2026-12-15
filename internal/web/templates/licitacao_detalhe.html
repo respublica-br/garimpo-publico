@@ -1,0 +1,49 @@
+{{define "content"}}
+<div class="breadcrumb"><a href="/ui/licitacoes">Licitacoes PNCP</a> / {{.Profile.Contratacao.NumeroControlePNCP}}</div>
+
+<div class="card">
+  <h1 style="margin:0 0 6px;">{{.Profile.Contratacao.Objeto}}</h1>
+  <div class="kpi-sub">
+    Controle: <span class="mono">{{.Profile.Contratacao.NumeroControlePNCP}}</span> |
+    Orgao: <strong>{{.Profile.Contratacao.NomeOrgao}}</strong> ({{.Profile.Contratacao.UF}}) |
+    Modalidade: {{.Profile.Contratacao.Modalidade}}
+  </div>
+  <div class="row" style="margin-top:12px; gap:24px;">
+    <div><span class="kpi-label">Valor Estimado:</span> <strong>{{formatBRL .Profile.Contratacao.ValorEstimadoCentavos}}</strong></div>
+    <div><span class="kpi-label">Valor Homologado:</span> <strong style="color:var(--accent);">{{formatBRL .Profile.Contratacao.ValorHomologadoCentavos}}</strong></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Itens Separados ({{len .Profile.Itens}})</h2>
+  {{if .Profile.Itens}}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>#</th><th>Descricao</th><th class="num">Qtd / Unid</th><th class="num">Valor Unit.</th><th class="num">Total</th><th>Catalogo / IA</th></tr></thead>
+      <tbody>
+        {{range .Profile.Itens}}
+        <tr>
+          <td class="mono">{{.NumeroItem}}</td>
+          <td>{{.Descricao}}</td>
+          <td class="num">{{printf "%.2f" .Quantidade}} {{.Unidade}}</td>
+          <td class="num">{{formatBRL .ValorUnitarioCentavos}}</td>
+          <td class="num"><strong>{{formatBRL .ValorTotalCentavos}}</strong></td>
+          <td>
+            {{if .CodigoCatalogo}}<div class="mono">Oficial: {{.CodigoCatalogo}}</div>{{end}}
+            {{if .ClassificacaoSugerida}}
+              <span class="badge b-ok">{{.ClassificacaoSugerida}}</span>
+              <div class="kpi-sub">{{.ClassificacaoMetodo}} ({{printf "%.0f%%" (mul100 .ClassificacaoConfianca)}})</div>
+            {{else}}
+              <span class="muted">Pendente</span>
+            {{end}}
+          </td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <p class="muted" style="margin:0;">Nenhum item separado gravado para esta contratacao.</p>
+  {{end}}
+</div>
+{{end}}

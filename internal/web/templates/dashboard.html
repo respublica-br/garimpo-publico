@@ -1,0 +1,146 @@
+{{define "content"}}
+<div class="page-head">
+  <h1>Painel Operacional</h1>
+  <div class="row">
+    <a class="btn btn-sec btn-sm" href="/ui/coletas">Gerenciar Coletas</a>
+    <a class="btn btn-sm" href="/ui/dados">Explorar Dados</a>
+  </div>
+</div>
+
+<div class="grid">
+  <div class="card">
+    <div class="kpi-label">Tamanho do Postgres</div>
+    <div class="kpi-val">{{.DBSizeHuman}}</div>
+    <div class="kpi-sub">Coletas registradas: {{formatInt .Stats.ColetasTotal}}</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Base Territorial e Empresas</div>
+    <div class="kpi-val">{{formatInt .Stats.Municipios}} <span class="muted" style="font-size:13px;font-weight:500;">mun.</span></div>
+    <div class="kpi-sub">UFs: {{.Stats.UFs}} | Empresas RFB: {{formatInt .Stats.Empresas}}</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Catalogo e Licitacoes</div>
+    <div class="kpi-val">{{formatInt .Stats.CatalogoCompras}} <span class="muted" style="font-size:13px;font-weight:500;">cat.</span></div>
+    <div class="kpi-sub">PNCP: {{formatInt .Stats.ContratacoesPNCP}} | Itens: {{formatInt .Stats.ItensPNCP}}</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Parlamento, TSE e Sancoes</div>
+    <div class="kpi-val">{{formatInt .Stats.Parlamentares}} <span class="muted" style="font-size:13px;font-weight:500;">parl.</span></div>
+    <div class="kpi-sub">Despesas: {{formatInt .Stats.DespesasParlamentares}} | TSE: {{formatInt .Stats.CandidaturasTSE}} | Sancoes: {{formatInt .Stats.Sancoes}}</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">IA Local (Ollama)</div>
+    <div class="kpi-val">
+      {{if .Ollama.Available}}<span class="badge b-ok">Online</span>{{else}}<span class="badge b-warn">Offline</span>{{end}}
+    </div>
+    <div class="kpi-sub">
+      {{if .Ollama.Models}}Modelos: {{len .Ollama.Models}} instalados{{else}}Sem modelos baixados{{end}} | {{formatInt .IAMetrics.TotalTokens}} tokens
+    </div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Revisao de Matches</div>
+    <div class="kpi-val">{{formatInt .Stats.RevisoesPendentes}}</div>
+    <div class="kpi-sub">Checkpoints concluidos: {{formatInt .Stats.CheckpointsConcluidos}}</div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h2>Uso de Tokens IA por Dia (ultimos {{.IAMetrics.Days}} dias)</h2>
+    <div class="kpi-sub" style="margin-bottom:10px;">
+      Prompt: {{formatInt .IAMetrics.PromptTokens}} | Completion: {{formatInt .IAMetrics.CompletionTokens}} | Velocidade: {{printf "%.1f" .IAMetrics.AvgTokPerSec}} tok/s | JSON valido: {{printf "%.0f" (mul100 .IAMetrics.ParseOKRate)}}%
+    </div>
+    {{.TokensChartSVG}}
+  </div>
+
+  <div class="card">
+    <h2>Volume de Registros no Banco</h2>
+    <div class="kpi-sub" style="margin-bottom:10px;">Distribuicao atual por entidade canonica</div>
+    {{.DBChartSVG}}
+  </div>
+</div>
+
+<div class="card">
+  <h2>Fila e Previsao de Enriquecimento IA (ETA)</h2>
+  {{if .IAForecast}}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Fila de Enriquecimento</th><th class="num">Processados</th><th class="num">Pendentes</th><th class="num">Tempo Medio / Item</th><th class="num">Previsao (ETA)</th></tr>
+      </thead>
+      <tbody>
+        {{range .IAForecast}}
+        <tr>
+          <td><div><strong>{{.Descricao}}</strong></div><div class="mono muted">{{.Tarefa}}</div></td>
+          <td class="num">{{formatInt .Processados}}</td>
+          <td class="num">{{formatInt .Pendentes}}</td>
+          <td class="num muted">{{printf "%.0f ms" .TempoMedioMs}}</td>
+          <td class="num">
+            {{if gt .Pendentes 0}}<span class="badge b-warn">{{.ETAHumano}}</span>{{else}}<span class="badge b-ok">Em dia</span>{{end}}
+          </td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{end}}
+</div>
+
+<div class="card">
+  <h2>Telemetria IA por Tarefa</h2>
+  {{if .IAMetrics.PorTarefa}}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Tarefa</th><th class="num">Chamadas</th><th class="num">Tokens</th><th class="num">Duracao Media</th><th class="num">tok/s</th><th class="num">JSON Valido</th></tr>
+      </thead>
+      <tbody>
+        {{range .IAMetrics.PorTarefa}}
+        <tr>
+          <td class="mono">{{.Tarefa}}</td>
+          <td class="num">{{formatInt .Chamadas}}</td>
+          <td class="num">{{formatInt .TotalTokens}}</td>
+          <td class="num">{{printf "%.0f ms" .AvgDuracaoMs}}</td>
+          <td class="num">{{printf "%.1f" .AvgTokPerSec}}</td>
+          <td class="num">{{printf "%.0f%%" (mul100 .ParseOKRate)}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <p class="muted" style="margin:0;">Nenhuma execucao de IA registrada ainda. Use o <a href="/ui/classificador">Classificador IA</a> ou o enriquecimento de pessoas.</p>
+  {{end}}
+</div>
+
+<div class="card">
+  <h2>Ultimas Coletas</h2>
+  {{if .Coletas}}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Fonte</th><th>Status</th><th class="num">Duracao</th><th class="num">Lidos / Gravados</th><th>Inicio</th></tr>
+      </thead>
+      <tbody>
+        {{range .Coletas}}
+        <tr>
+          <td class="mono">{{.Fonte}}</td>
+          <td>
+            {{if eq .Status "success"}}<span class="badge b-ok">success</span>
+            {{else if eq .Status "running"}}<span class="badge b-run">running</span>
+            {{else if eq .Status "partial"}}<span class="badge b-warn">partial</span>
+            {{else}}<span class="badge b-err">{{.Status}}</span>{{end}}
+          </td>
+          <td class="num">{{formatDuration .DuracaoMs}}</td>
+          <td class="num">{{formatInt .RegistrosLidos}} / {{formatInt .RegistrosGravados}}</td>
+          <td class="muted">{{.IniciadaEm.Format "2006-01-02 15:04:05"}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <p class="muted" style="margin:0;">Banco limpo. Acesse <a href="/ui/coletas">Coletas</a> para iniciar a ingestao.</p>
+  {{end}}
+</div>
+{{end}}

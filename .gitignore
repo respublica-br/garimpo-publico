@@ -1,0 +1,35 @@
+# Binaries and test artifacts
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+coverage.*
+*.coverprofile
+/garimpo
+/bin/
+
+# Dependency vendoring and local workspace overrides
+/vendor/
+go.work
+go.work.sum
+
+# Environment, local data and exports
+.env
+data/
+*.parquet
+.cache/
+cache/
+tmp/
+*.tmp
+
+# Editor and OS files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+*~

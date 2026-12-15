@@ -1,0 +1,48 @@
+{{define "content"}}
+<h1>Classificador CATMAT / CATSER (Cascata Lexica + Ollama)</h1>
+
+<div class="card">
+  <form class="row" method="post" action="/ui/classificador">
+    <select name="tipo">
+      <option value="" {{if eq .Tipo ""}}selected{{end}}>CATMAT e CATSER</option>
+      <option value="CATMAT" {{if eq .Tipo "CATMAT"}}selected{{end}}>CATMAT (Material)</option>
+      <option value="CATSER" {{if eq .Tipo "CATSER"}}selected{{end}}>CATSER (Servico)</option>
+    </select>
+    <input type="text" name="descricao" value="{{.Descricao}}" placeholder="Ex: Papel sulfite A4 75g pacote 500 folhas" style="min-width:360px; flex:1;">
+    <button class="btn" type="submit">Classificar</button>
+  </form>
+</div>
+
+{{if .Error}}
+<div class="card" style="border-color: var(--err); color: var(--err);">{{.Error}}</div>
+{{end}}
+
+{{if .HasResult}}
+<div class="card">
+  <h2>Sugestoes</h2>
+  <p class="kpi-sub" style="margin-bottom:10px;">
+    Metodo: <span class="badge b-ok">{{.Result.Metodo}}</span> | Tokens Ollama usados: <strong>{{.Result.TokensUsados}}</strong>
+  </p>
+  {{if .Result.Sugestoes}}
+  <table>
+    <thead>
+      <tr><th>Tipo</th><th>Codigo</th><th>Descricao Oficial</th><th>Confianca</th><th>Justificativa</th></tr>
+    </thead>
+    <tbody>
+      {{range .Result.Sugestoes}}
+      <tr>
+        <td>{{.Tipo}}</td>
+        <td class="mono">{{.Codigo}}</td>
+        <td>{{.Descricao}}</td>
+        <td>{{printf "%.2f" .Confianca}}</td>
+        <td class="muted">{{.Justificativa}}</td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  {{else}}
+  <p class="muted">Nenhum candidato encontrado no catalogo local. Ingira CATMAT/CATSER primeiro em Coletas.</p>
+  {{end}}
+</div>
+{{end}}
+{{end}}

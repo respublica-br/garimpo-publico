@@ -1,0 +1,151 @@
+{{define "content"}}
+<div class="breadcrumb"><a href="/ui/pessoas">Pessoas &amp; Parlamentares</a> / {{.Profile.Parlamentar.Nome}}</div>
+
+<div class="card">
+  <div class="row" style="justify-content:space-between; align-items:center;">
+    <div class="row" style="gap:16px;">
+      {{if .Profile.Parlamentar.URLFoto}}
+        <img class="avatar avatar-lg" src="{{.Profile.Parlamentar.URLFoto}}" alt="{{.Profile.Parlamentar.Nome}}">
+      {{else}}
+        <div class="avatar avatar-lg">{{initials .Profile.Parlamentar.Nome}}</div>
+      {{end}}
+      <div>
+        <h1 style="margin:0;">{{.Profile.Parlamentar.Nome}}</h1>
+        <div class="kpi-sub" style="margin-top:4px;">
+          <span class="badge {{if eq .Profile.Parlamentar.Casa "camara"}}b-ok{{else}}b-run{{end}}">{{.Profile.Parlamentar.Casa}}</span>
+          ID: <span class="mono">{{.Profile.Parlamentar.IDCasa}}</span>
+          {{if .Profile.Parlamentar.Partido}} | Partido: <strong>{{.Profile.Parlamentar.Partido}}</strong>{{end}}
+          {{if .Profile.Parlamentar.UF}} | UF: <strong>{{.Profile.Parlamentar.UF}}</strong>{{end}}
+        </div>
+      </div>
+    </div>
+    <div style="text-align:right;">
+      <div class="kpi-label">Total Acumulado na Base</div>
+      <div class="kpi-val">{{formatBRL .Profile.Parlamentar.TotalGastoCentavos}}</div>
+      <div class="kpi-sub">{{formatInt .Profile.Parlamentar.QtdDespesas}} lancamentos oficiais</div>
+    </div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+      <h2 style="margin:0;">Evolucao Anual de Despesas</h2>
+      {{if .Profile.AnoFiltro}}
+        <a class="chip active" href="/ui/pessoas/{{.Profile.Parlamentar.Casa}}/{{.Profile.Parlamentar.IDCasa}}">Limpar filtro ({{.Profile.AnoFiltro}})</a>
+      {{end}}
+    </div>
+    {{.YearlyChartSVG}}
+    {{if .Profile.GastosPorAno}}
+    <div class="row" style="margin-top:10px;">
+      {{range .Profile.GastosPorAno}}
+      <a class="chip {{if eq $.Profile.AnoFiltro .Ano}}active{{end}}" href="/ui/pessoas/{{$.Profile.Parlamentar.Casa}}/{{$.Profile.Parlamentar.IDCasa}}?ano={{.Ano}}">{{.Ano}}</a>
+      {{end}}
+    </div>
+    {{end}}
+  </div>
+
+  <div class="card">
+    <h2>Despesas por Categoria {{if .Profile.AnoFiltro}}({{.Profile.AnoFiltro}}){{end}}</h2>
+    {{if .Profile.GastosPorCategoria}}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Categoria Oficial</th><th class="num">Qtd</th><th class="num">Total</th></tr></thead>
+        <tbody>
+          {{range .Profile.GastosPorCategoria}}
+          <tr>
+            <td>{{.Categoria}}</td>
+            <td class="num muted">{{formatInt .Qtd}}</td>
+            <td class="num"><strong>{{formatBRL .ValorCentavos}}</strong></td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{else}}
+    <p class="muted" style="margin:0;">Sem despesas registradas para este filtro.</p>
+    {{end}}
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h2>Principais Fornecedores {{if .Profile.AnoFiltro}}({{.Profile.AnoFiltro}}){{end}}</h2>
+    {{if .Profile.TopFornecedores}}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Fornecedor</th><th>CPF/CNPJ</th><th class="num">Notas</th><th class="num">Total</th></tr></thead>
+        <tbody>
+          {{range .Profile.TopFornecedores}}
+          <tr>
+            <td>
+              {{if .FornecedorDoc}}
+                <a href="/ui/empresas/{{digitsOnly .FornecedorDoc}}" style="color:var(--accent); text-decoration:none; font-weight:500;">{{.FornecedorNome}}</a>
+              {{else}}
+                {{.FornecedorNome}}
+              {{end}}
+            </td>
+            <td class="mono muted">{{.FornecedorDoc}}</td>
+            <td class="num muted">{{formatInt .Qtd}}</td>
+            <td class="num"><strong>{{formatBRL .ValorCentavos}}</strong></td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{else}}
+    <p class="muted" style="margin:0;">Nenhum fornecedor registrado.</p>
+    {{end}}
+  </div>
+
+  <div class="card">
+    <h2>Candidaturas TSE Relacionadas (por nome/UF)</h2>
+    {{if .Profile.Candidaturas}}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Ano</th><th>Cargo</th><th>Nome na Urna / Civil</th><th>Partido</th><th>Situacao</th></tr></thead>
+        <tbody>
+          {{range .Profile.Candidaturas}}
+          <tr>
+            <td class="mono">{{.Ano}}</td>
+            <td>{{.Cargo}}</td>
+            <td><div>{{.NomeUrna}}</div><div class="kpi-sub">{{.Nome}}</div></td>
+            <td>{{.Partido}}/{{.UF}}</td>
+            <td class="muted">{{.Situacao}}</td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{else}}
+    <p class="muted" style="margin:0;">Nenhuma candidatura correspondente carregada do TSE ainda.</p>
+    {{end}}
+  </div>
+</div>
+
+<div class="card">
+  <h2>Extrato de Lancamentos {{if .Profile.AnoFiltro}}({{.Profile.AnoFiltro}}){{end}} — ultimos {{len .Profile.Despesas}}</h2>
+  {{if .Profile.Despesas}}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Competencia</th><th>Categoria</th><th>Fornecedor</th><th>Documento</th><th class="num">Valor</th></tr></thead>
+      <tbody>
+        {{range .Profile.Despesas}}
+        <tr>
+          <td class="mono">{{.Ano}}-{{printf "%02d" .Mes}}</td>
+          <td>{{.Categoria}}</td>
+          <td>{{.FornecedorNome}}</td>
+          <td class="mono muted">
+            {{if .FornecedorDoc}}<a href="/ui/empresas/{{digitsOnly .FornecedorDoc}}" style="color:var(--accent);">{{.FornecedorDoc}}</a>{{else}}—{{end}}
+          </td>
+          <td class="num"><strong>{{formatBRL .ValorCentavos}}</strong></td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <p class="muted" style="margin:0;">Sem lancamentos para exibir.</p>
+  {{end}}
+</div>
+{{end}}

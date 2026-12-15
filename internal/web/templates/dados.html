@@ -1,0 +1,54 @@
+{{define "content"}}
+<div class="page-head">
+  <h1>Explorar Dados</h1>
+</div>
+
+<div class="card">
+  <div class="row" style="margin-bottom:12px;">
+    <a class="chip {{if eq .Categoria "pncp"}}active{{end}}" href="/ui/dados?categoria=pncp&q={{.Query}}">PNCP ({{formatInt .Stats.ContratacoesPNCP}})</a>
+    <a class="chip {{if eq .Categoria "catalogo"}}active{{end}}" href="/ui/dados?categoria=catalogo&q={{.Query}}">CATMAT/CATSER ({{formatInt .Stats.CatalogoCompras}})</a>
+    <a class="chip {{if eq .Categoria "parlamentares"}}active{{end}}" href="/ui/dados?categoria=parlamentares&q={{.Query}}">Parlamentares ({{formatInt .Stats.Parlamentares}})</a>
+    <a class="chip {{if eq .Categoria "candidaturas"}}active{{end}}" href="/ui/dados?categoria=candidaturas&q={{.Query}}">Candidaturas TSE ({{formatInt .Stats.CandidaturasTSE}})</a>
+    <a class="chip {{if eq .Categoria "sancoes"}}active{{end}}" href="/ui/dados?categoria=sancoes&q={{.Query}}">Sancoes ({{formatInt .Stats.Sancoes}})</a>
+    <a class="chip {{if eq .Categoria "empresas"}}active{{end}}" href="/ui/dados?categoria=empresas&q={{.Query}}">Empresas RFB ({{formatInt .Stats.Empresas}})</a>
+    <a class="chip {{if eq .Categoria "municipios"}}active{{end}}" href="/ui/dados?categoria=municipios&q={{.Query}}">Municipios ({{formatInt .Stats.Municipios}})</a>
+  </div>
+
+  <form class="row" method="get" action="/ui/dados">
+    <input type="hidden" name="categoria" value="{{.Categoria}}">
+    <input type="text" name="q" value="{{.Query}}" placeholder="Digite nome, CNPJ, objeto ou codigo..." style="min-width:300px; flex:1;">
+    <button class="btn" type="submit">Buscar</button>
+  </form>
+</div>
+
+{{if .Query}}
+<div class="card">
+  <h2>Resultados ({{len .Results}})</h2>
+  {{if .Results}}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Chave</th><th>Titulo</th><th>Subtitulo</th><th>Detalhe</th></tr>
+      </thead>
+      <tbody>
+        {{range .Results}}
+        <tr>
+          <td class="mono">{{.Chave}}</td>
+          <td>{{.Titulo}}</td>
+          <td>{{.Subtitulo}}</td>
+          <td class="muted">{{.Detalhe}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}
+  <p class="muted" style="margin:0;">Nenhum registro encontrado para "{{.Query}}".</p>
+  {{end}}
+</div>
+{{else}}
+<div class="card">
+  <p class="muted" style="margin:0;">Escolha uma categoria acima e digite um termo (ex.: <span class="mono">curitiba</span>, <span class="mono">papel</span>, <span class="mono">silva</span>) para consultar o banco local.</p>
+</div>
+{{end}}
+{{end}}
