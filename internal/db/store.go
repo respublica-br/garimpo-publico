@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"sync"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -844,81 +845,98 @@ func (s *PGStore) GetParlamentarProfile(ctx context.Context, casa, idCasa string
 		return nil, err
 	}
 
-	// Gastos por ano
-	yRows, err := s.pool.Query(ctx, `
-		SELECT ano, COALESCE(SUM(valor_centavos), 0), COUNT(*)
-		FROM despesas_parlamentares
-		WHERE casa = $1 AND id_casa = $2
-		GROUP BY ano
-		ORDER BY ano ASC`, casa, idCasa)
-	if err == nil {
-		defer yRows.Close()
-		for yRows.Next() {
-			var y YearlyExpense
-			if yRows.Scan(&y.Ano, &y.ValorCentavos, &y.Qtd) == nil {
-				prof.GastosPorAno = append(prof.GastosPorAno, y)
+	// As cinco consultas restantes sao independentes entre si (so dependem
+	// da linha principal acima): roda em paralelo no pool de conexoes.
+	// Cada goroutine escreve apenas no seu proprio campo de prof.
+	var wg sync.WaitGroup
+	wg.Add(5)
+
+	go func() { // Gastos por ano
+		defer wg.Done()
+		yRows, qerr := s.pool.Query(ctx, `
+			SELECT ano, COALESCE(SUM(valor_centavos), 0), COUNT(*)
+			FROM despesas_parlamentares
+			WHERE casa = $1 AND id_casa = $2
+			GROUP BY ano
+			ORDER BY ano ASC`, casa, idCasa)
+		if qerr == nil {
+			defer yRows.Close()
+			for yRows.Next() {
+				var y YearlyExpense
+				if yRows.Scan(&y.Ano, &y.ValorCentavos, &y.Qtd) == nil {
+					prof.GastosPorAno = append(prof.GastosPorAno, y)
+				}
 			}
 		}
-	}
+	}()
 
-	// Gastos por categoria
-	cRows, err := s.pool.Query(ctx, `
-		SELECT categoria, COALESCE(SUM(valor_centavos), 0), COUNT(*)
-		FROM despesas_parlamentares
-		WHERE casa = $1 AND id_casa = $2 AND ($3 = 0 OR ano = $3)
-		GROUP BY categoria
-		ORDER BY 2 DESC
-		LIMIT 15`, casa, idCasa, ano)
-	if err == nil {
-		defer cRows.Close()
-		for cRows.Next() {
-			var c CategoryExpense
-			if cRows.Scan(&c.Categoria, &c.ValorCentavos, &c.Qtd) == nil {
-				prof.GastosPorCategoria = append(prof.GastosPorCategoria, c)
+	go func() { // Gastos por categoria
+		defer wg.Done()
+		cRows, qerr := s.pool.Query(ctx, `
+			SELECT categoria, COALESCE(SUM(valor_centavos), 0), COUNT(*)
+			FROM despesas_parlamentares
+			WHERE casa = $1 AND id_casa = $2 AND ($3 = 0 OR ano = $3)
+			GROUP BY categoria
+			ORDER BY 2 DESC
+			LIMIT 15`, casa, idCasa, ano)
+		if qerr == nil {
+			defer cRows.Close()
+			for cRows.Next() {
+				var c CategoryExpense
+				if cRows.Scan(&c.Categoria, &c.ValorCentavos, &c.Qtd) == nil {
+					prof.GastosPorCategoria = append(prof.GastosPorCategoria, c)
+				}
 			}
 		}
-	}
+	}()
 
-	// Top fornecedores
-	fRows, err := s.pool.Query(ctx, `
-		SELECT fornecedor_nome, fornecedor_doc, COALESCE(SUM(valor_centavos), 0), COUNT(*)
-		FROM despesas_parlamentares
-		WHERE casa = $1 AND id_casa = $2 AND ($3 = 0 OR ano = $3)
-		GROUP BY fornecedor_nome, fornecedor_doc
-		ORDER BY 3 DESC
-		LIMIT 15`, casa, idCasa, ano)
-	if err == nil {
-		defer fRows.Close()
-		for fRows.Next() {
-			var f SupplierExpense
-			if fRows.Scan(&f.FornecedorNome, &f.FornecedorDoc, &f.ValorCentavos, &f.Qtd) == nil {
-				prof.TopFornecedores = append(prof.TopFornecedores, f)
+	go func() { // Top fornecedores
+		defer wg.Done()
+		fRows, qerr := s.pool.Query(ctx, `
+			SELECT fornecedor_nome, fornecedor_doc, COALESCE(SUM(valor_centavos), 0), COUNT(*)
+			FROM despesas_parlamentares
+			WHERE casa = $1 AND id_casa = $2 AND ($3 = 0 OR ano = $3)
+			GROUP BY fornecedor_nome, fornecedor_doc
+			ORDER BY 3 DESC
+			LIMIT 15`, casa, idCasa, ano)
+		if qerr == nil {
+			defer fRows.Close()
+			for fRows.Next() {
+				var f SupplierExpense
+				if fRows.Scan(&f.FornecedorNome, &f.FornecedorDoc, &f.ValorCentavos, &f.Qtd) == nil {
+					prof.TopFornecedores = append(prof.TopFornecedores, f)
+				}
 			}
 		}
-	}
+	}()
 
-	// Candidaturas relacionadas no TSE
-	if cands, cErr := s.ListCandidaturasPorNomeUF(ctx, nomeNorm, prof.Parlamentar.UF, 10); cErr == nil {
-		prof.Candidaturas = cands
-	}
+	go func() { // Candidaturas relacionadas no TSE
+		defer wg.Done()
+		if cands, cErr := s.ListCandidaturasPorNomeUF(ctx, nomeNorm, prof.Parlamentar.UF, 10); cErr == nil {
+			prof.Candidaturas = cands
+		}
+	}()
 
-	// Extrato recente (ate 100 lancamentos)
-	dRows, err := s.pool.Query(ctx, `
-		SELECT casa, id_casa, ano, mes, fornecedor_nome, fornecedor_doc, categoria, valor_centavos, valor_bruto, documento_hash
-		FROM despesas_parlamentares
-		WHERE casa = $1 AND id_casa = $2 AND ($3 = 0 OR ano = $3)
-		ORDER BY ano DESC, mes DESC, id DESC
-		LIMIT 100`, casa, idCasa, ano)
-	if err == nil {
-		defer dRows.Close()
-		for dRows.Next() {
-			var d DespesaParlamentarItem
-			if dRows.Scan(&d.Casa, &d.IDCasa, &d.Ano, &d.Mes, &d.FornecedorNome, &d.FornecedorDoc, &d.Categoria, &d.ValorCentavos, &d.ValorBruto, &d.DocumentoHash) == nil {
-				prof.Despesas = append(prof.Despesas, d)
+	go func() { // Extrato recente (ate 100 lancamentos)
+		defer wg.Done()
+		dRows, qerr := s.pool.Query(ctx, `
+			SELECT casa, id_casa, ano, mes, fornecedor_nome, fornecedor_doc, categoria, valor_centavos, valor_bruto, documento_hash
+			FROM despesas_parlamentares
+			WHERE casa = $1 AND id_casa = $2 AND ($3 = 0 OR ano = $3)
+			ORDER BY ano DESC, mes DESC, id DESC
+			LIMIT 100`, casa, idCasa, ano)
+		if qerr == nil {
+			defer dRows.Close()
+			for dRows.Next() {
+				var d DespesaParlamentarItem
+				if dRows.Scan(&d.Casa, &d.IDCasa, &d.Ano, &d.Mes, &d.FornecedorNome, &d.FornecedorDoc, &d.Categoria, &d.ValorCentavos, &d.ValorBruto, &d.DocumentoHash) == nil {
+					prof.Despesas = append(prof.Despesas, d)
+				}
 			}
 		}
-	}
+	}()
 
+	wg.Wait()
 	return prof, nil
 }
 
@@ -936,79 +954,101 @@ func (s *PGStore) GetEmpresaProfile(ctx context.Context, doc string) (*EmpresaPr
 		return prof, nil
 	}
 
-	var emp EmpresaItem
-	if err := s.pool.QueryRow(ctx, `
-		SELECT cnpj_raiz, razao_social, razao_normalizada, natureza_juridica, porte, capital_social_centavos, capital_social_bruto, snapshot
-		FROM empresas
-		WHERE cnpj_raiz = $1`, raiz).
-		Scan(&emp.CNPJRaiz, &emp.RazaoSocial, &emp.RazaoNormalizada, &emp.NaturezaJuridica, &emp.Porte, &emp.CapitalSocialCentavos, &emp.CapitalSocialBruto, &emp.Snapshot); err == nil {
-		prof.Empresa = &emp
-	}
+	// Todas as consultas abaixo so dependem de raiz/digits: rodam em
+	// paralelo no pool. Cada goroutine escreve apenas no seu proprio
+	// campo de prof (Empresa usa variavel local do goroutine).
+	var wg sync.WaitGroup
+	wg.Add(5)
 
-	eRows, err := s.pool.Query(ctx, `
-		SELECT cnpj, cnpj_raiz, matriz, nome_fantasia, situacao_cadastral, cnae_principal, uf, municipio_rfb, snapshot
-		FROM estabelecimentos
-		WHERE cnpj_raiz = $1
-		ORDER BY matriz DESC, cnpj ASC
-		LIMIT 30`, raiz)
-	if err == nil {
-		defer eRows.Close()
-		for eRows.Next() {
-			var e EstabelecimentoItem
-			if eRows.Scan(&e.CNPJ, &e.CNPJRaiz, &e.Matriz, &e.NomeFantasia, &e.SituacaoCadastral, &e.CNAEPrincipal, &e.UF, &e.MunicipioRFB, &e.Snapshot) == nil {
-				prof.Estabelecimentos = append(prof.Estabelecimentos, e)
+	go func() {
+		defer wg.Done()
+		var emp EmpresaItem
+		if err := s.pool.QueryRow(ctx, `
+			SELECT cnpj_raiz, razao_social, razao_normalizada, natureza_juridica, porte, capital_social_centavos, capital_social_bruto, snapshot
+			FROM empresas
+			WHERE cnpj_raiz = $1`, raiz).
+			Scan(&emp.CNPJRaiz, &emp.RazaoSocial, &emp.RazaoNormalizada, &emp.NaturezaJuridica, &emp.Porte, &emp.CapitalSocialCentavos, &emp.CapitalSocialBruto, &emp.Snapshot); err == nil {
+			prof.Empresa = &emp
+		}
+	}()
+
+	go func() {
+		defer wg.Done()
+		eRows, qerr := s.pool.Query(ctx, `
+			SELECT cnpj, cnpj_raiz, matriz, nome_fantasia, situacao_cadastral, cnae_principal, uf, municipio_rfb, snapshot
+			FROM estabelecimentos
+			WHERE cnpj_raiz = $1
+			ORDER BY matriz DESC, cnpj ASC
+			LIMIT 30`, raiz)
+		if qerr == nil {
+			defer eRows.Close()
+			for eRows.Next() {
+				var e EstabelecimentoItem
+				if eRows.Scan(&e.CNPJ, &e.CNPJRaiz, &e.Matriz, &e.NomeFantasia, &e.SituacaoCadastral, &e.CNAEPrincipal, &e.UF, &e.MunicipioRFB, &e.Snapshot) == nil {
+					prof.Estabelecimentos = append(prof.Estabelecimentos, e)
+				}
 			}
 		}
-	}
+	}()
 
-	socRows, err := s.pool.Query(ctx, `
-		SELECT cnpj_raiz, nome, documento_mascarado, qualificacao, faixa_etaria, data_entrada, snapshot
-		FROM socios
-		WHERE cnpj_raiz = $1
-		LIMIT 50`, raiz)
-	if err == nil {
-		defer socRows.Close()
-		for socRows.Next() {
-			var sc SocioItem
-			if socRows.Scan(&sc.CNPJRaiz, &sc.Nome, &sc.DocumentoMascarado, &sc.Qualificacao, &sc.FaixaEtaria, &sc.DataEntrada, &sc.Snapshot) == nil {
-				prof.Socios = append(prof.Socios, sc)
+	go func() {
+		defer wg.Done()
+		socRows, qerr := s.pool.Query(ctx, `
+			SELECT cnpj_raiz, nome, documento_mascarado, qualificacao, faixa_etaria, data_entrada, snapshot
+			FROM socios
+			WHERE cnpj_raiz = $1
+			LIMIT 50`, raiz)
+		if qerr == nil {
+			defer socRows.Close()
+			for socRows.Next() {
+				var sc SocioItem
+				if socRows.Scan(&sc.CNPJRaiz, &sc.Nome, &sc.DocumentoMascarado, &sc.Qualificacao, &sc.FaixaEtaria, &sc.DataEntrada, &sc.Snapshot) == nil {
+					prof.Socios = append(prof.Socios, sc)
+				}
 			}
 		}
-	}
+	}()
 
-	sRows, err := s.pool.Query(ctx, `
-		SELECT cadastro, documento, nome, orgao_sancionador, tipo_sancao, data_inicio, data_fim, snapshot_data
-		FROM sancoes
-		WHERE documento = $1 OR documento LIKE $2 || '%'
-		ORDER BY id DESC
-		LIMIT 50`, digits, raiz)
-	if err == nil {
-		defer sRows.Close()
-		for sRows.Next() {
-			var sn SancaoItem
-			if sRows.Scan(&sn.Cadastro, &sn.Documento, &sn.Nome, &sn.OrgaoSancionador, &sn.TipoSancao, &sn.DataInicio, &sn.DataFim, &sn.SnapshotData) == nil {
-				prof.Sancoes = append(prof.Sancoes, sn)
+	go func() {
+		defer wg.Done()
+		sRows, qerr := s.pool.Query(ctx, `
+			SELECT cadastro, documento, nome, orgao_sancionador, tipo_sancao, data_inicio, data_fim, snapshot_data
+			FROM sancoes
+			WHERE documento = $1 OR documento LIKE $2 || '%'
+			ORDER BY id DESC
+			LIMIT 50`, digits, raiz)
+		if qerr == nil {
+			defer sRows.Close()
+			for sRows.Next() {
+				var sn SancaoItem
+				if sRows.Scan(&sn.Cadastro, &sn.Documento, &sn.Nome, &sn.OrgaoSancionador, &sn.TipoSancao, &sn.DataInicio, &sn.DataFim, &sn.SnapshotData) == nil {
+					prof.Sancoes = append(prof.Sancoes, sn)
+				}
 			}
 		}
-	}
+	}()
 
-	rRows, err := s.pool.Query(ctx, `
-		SELECT casa, id_casa, ano, mes, fornecedor_nome, fornecedor_doc, categoria, valor_centavos, valor_bruto, documento_hash
-		FROM despesas_parlamentares
-		WHERE regexp_replace(fornecedor_doc, '[^0-9]', '', 'g') LIKE $1 || '%'
-		ORDER BY ano DESC, mes DESC
-		LIMIT 100`, raiz)
-	if err == nil {
-		defer rRows.Close()
-		for rRows.Next() {
-			var d DespesaParlamentarItem
-			if rRows.Scan(&d.Casa, &d.IDCasa, &d.Ano, &d.Mes, &d.FornecedorNome, &d.FornecedorDoc, &d.Categoria, &d.ValorCentavos, &d.ValorBruto, &d.DocumentoHash) == nil {
-				prof.RecebimentosParl = append(prof.RecebimentosParl, d)
-				prof.TotalRecebidoCentavos += d.ValorCentavos
+	go func() {
+		defer wg.Done()
+		rRows, qerr := s.pool.Query(ctx, `
+			SELECT casa, id_casa, ano, mes, fornecedor_nome, fornecedor_doc, categoria, valor_centavos, valor_bruto, documento_hash
+			FROM despesas_parlamentares
+			WHERE regexp_replace(fornecedor_doc, '[^0-9]', '', 'g') LIKE $1 || '%'
+			ORDER BY ano DESC, mes DESC
+			LIMIT 100`, raiz)
+		if qerr == nil {
+			defer rRows.Close()
+			for rRows.Next() {
+				var d DespesaParlamentarItem
+				if rRows.Scan(&d.Casa, &d.IDCasa, &d.Ano, &d.Mes, &d.FornecedorNome, &d.FornecedorDoc, &d.Categoria, &d.ValorCentavos, &d.ValorBruto, &d.DocumentoHash) == nil {
+					prof.RecebimentosParl = append(prof.RecebimentosParl, d)
+					prof.TotalRecebidoCentavos += d.ValorCentavos
+				}
 			}
 		}
-	}
+	}()
 
+	wg.Wait()
 	return prof, nil
 }
 

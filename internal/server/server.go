@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -91,9 +92,26 @@ func New(store db.Store, ollamaClient *ollama.Client, clf *classificador.Classif
 	return r, nil
 }
 
+// parallel executa fns independentes em goroutines e bloqueia ate todas terminarem.
+func parallel(fns ...func()) {
+	var wg sync.WaitGroup
+	wg.Add(len(fns))
+	for _, fn := range fns {
+		go func(fn func()) {
+			defer wg.Done()
+			fn()
+		}(fn)
+	}
+	wg.Wait()
+}
+
 func (s *Server) apiHealth(w http.ResponseWriter, r *http.Request) {
-	dbErr := s.store.Health(r.Context())
-	ollStatus := s.ollama.Health(r.Context())
+	var dbErr error
+	var ollStatus ollama.HealthStatus
+	parallel(
+		func() { dbErr = s.store.Health(r.Context()) },
+		func() { ollStatus = s.ollama.Health(r.Context()) },
+	)
 	status := "ok"
 	code := http.StatusOK
 	if dbErr != nil {
@@ -414,11 +432,18 @@ func (s *Server) uiLicitacaoDetalhe(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) uiDashboard(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	stats, _ := s.store.Stats(ctx)
-	iaMetrics, _ := s.store.IAMetrics(ctx, 14)
-	iaForecast, _ := s.store.IAEnrichmentForecast(ctx)
-	coletas, _ := s.store.ListColetas(ctx, 10)
-	ollHealth := s.ollama.Health(ctx)
+	var stats db.DBStats
+	var iaMetrics db.IAMetrics
+	var iaForecast []db.IAForecastItem
+	var coletas []db.ColetaRecord
+	var ollHealth ollama.HealthStatus
+	parallel(
+		func() { stats, _ = s.store.Stats(ctx) },
+		func() { iaMetrics, _ = s.store.IAMetrics(ctx, 14) },
+		func() { iaForecast, _ = s.store.IAEnrichmentForecast(ctx) },
+		func() { coletas, _ = s.store.ListColetas(ctx, 10) },
+		func() { ollHealth = s.ollama.Health(ctx) },
+	)
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_ = s.renderer.RenderDashboard(w, web.DashboardData{
@@ -431,8 +456,12 @@ func (s *Server) uiDashboard(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) uiColetas(w http.ResponseWriter, r *http.Request) {
-	coletas, _ := s.store.ListColetas(r.Context(), 30)
-	cps, _ := s.store.ListCheckpoints(r.Context(), 40)
+	var coletas []db.ColetaRecord
+	var cps []db.CheckpointRecord
+	parallel(
+		func() { coletas, _ = s.store.ListColetas(r.Context(), 30) },
+		func() { cps, _ = s.store.ListCheckpoints(r.Context(), 40) },
+	)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_ = s.renderer.RenderColetas(w, web.ColetasData{
 		Sources:     ingest.SupportedSources(),
@@ -457,11 +486,13 @@ func (s *Server) uiDados(w http.ResponseWriter, r *http.Request) {
 		cat = "pncp"
 	}
 	q := r.URL.Query().Get("q")
-	stats, _ := s.store.Stats(r.Context())
+	var stats db.DBStats
 	var results []db.SearchResultItem
+	fns := []func(){func() { stats, _ = s.store.Stats(r.Context()) }}
 	if strings.TrimSpace(q) != "" {
-		results, _ = s.store.SearchDados(r.Context(), cat, q, 40)
+		fns = append(fns, func() { results, _ = s.store.SearchDados(r.Context(), cat, q, 40) })
 	}
+	parallel(fns...)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_ = s.renderer.RenderDados(w, web.DadosData{
 		Categoria: cat,
